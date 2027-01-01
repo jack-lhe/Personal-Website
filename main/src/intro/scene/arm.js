@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { T } from "../timeline.js";
 import { TOUCH } from "./parts.js";
 
-const PAD = 0.0022; // the soft fingertip flattens this much
+const PAD = 0.0009; // the soft fingertip flattens this much
 
 // The arm is one recorded movement: a skeleton for the hand, and the sleeve as cloth
 // that was simulated in Blender. Its clock is the intro's own, so the finger, the key

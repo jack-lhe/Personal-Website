@@ -12,7 +12,7 @@ function useShadowCatchers(parts, time) {
   const catchers = useMemo(() => {
     const material = new THREE.ShadowMaterial({
       color: 0x1a0a04, opacity: SHADE[time], depthWrite: false, toneMapped: false,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -6, // no slope factor: it would pull upright key sides in front of the hand
     });
     return { material, ...createCatchers(parts, CATCHERS, material) };
   }, [parts, time]);
