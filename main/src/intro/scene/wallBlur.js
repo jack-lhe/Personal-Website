@@ -4,7 +4,9 @@ import { PARTS } from "./parts.js";
 // A camera that is focused on the computer shows the wall behind it slightly soft. The wall
 // is drawn first, that picture is softened, and everything else is drawn on top of it: what
 // stands in front keeps its sharp edge and never smears into the background.
-export const FAR_PARTS = ["room", ...PARTS.wall.filter((name) => name !== "controller")];
+// The framed photos stay sharp: they are small, and worth a look.
+const ON_WALL = ["room", ...PARTS.wall.filter((name) => name !== "controller")];
+export const FAR_PARTS = ON_WALL.filter((name) => !name.startsWith("frame"));
 const SHARP_Z = -0.06, WALL_Z = -0.36; // meters: where the softness begins and where it is complete
 const RADIUS = 2.3; // pixels in a window 1080 high
 const FOCUS_SPEED = 5; // per second
@@ -17,7 +19,7 @@ export function createFocus() {
   let goal = 0, value = 0, seen = null;
   return {
     wall: () => value,
-    look(name) { seen = name; goal = FAR_PARTS.includes(name) ? 1 : 0; },
+    look(name) { seen = name; goal = ON_WALL.includes(name) ? 1 : 0; },
     leave(name) { if (name === seen) goal = 0; },
     step(seconds) {
       value += (goal - value) * (1 - Math.exp(-FOCUS_SPEED * Math.min(seconds, 0.1)));

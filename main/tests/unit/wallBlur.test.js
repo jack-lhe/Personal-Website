@@ -49,3 +49,12 @@ test("everything on the wall can be brought into focus, the pin board above all"
   const plain = FAR_PARTS.filter((name) => !REACTIONS[name]);
   expect(plain).toEqual(["room"]);
 });
+
+test("the framed photos stay sharp, and looking at one still brings the wall into focus", () => {
+  const frames = ["frameFriends", "frameSunset", "frameDinner", "frameCat"];
+  frames.forEach((name) => expect(FAR_PARTS).not.toContain(name));
+  const focus = createFocus();
+  focus.look("frameFriends");
+  for (let i = 0; i < 120; i += 1) focus.step(1 / 60);
+  expect(focus.wall()).toBe(1);
+});

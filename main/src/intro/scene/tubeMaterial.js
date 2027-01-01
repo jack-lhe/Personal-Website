@@ -46,18 +46,10 @@ vec3 mirrored() {
   vec3 away = reflect(look, normal);
   vec2 angle = vec2(atan(away.x, away.z), asin(clamp(away.y, -1.0, 1.0)));
   vec2 at = 0.5 + (angle * 2.2 - vec2(0.30, 0.10)) / vec2(2.618, 1.396);
-  // The glass is etched against glare, so the room is a soft glow in it, not a picture.
-  // Past the edge of the room's picture there is nothing to show: blur it and let it go dark.
-  vec2 past = max(abs(at - 0.5) - 0.48, 0.0);
+  // Past the edge of the room's picture there is nothing to show: let it go dark.
+  vec2 past = max(abs(at - 0.5) - 0.44, 0.0);
   float beyond = past.x + past.y;
-  float level = 2.4 + min(4.0, beyond * 40.0);
-  vec3 c = vec3(0.0);
-  for (int i = 0; i < 12; i++) { // many small looks side by side: one large one would show as blocks
-    float k = float(i) + 0.5;
-    vec2 off = vec2(cos(k * 2.39996), sin(k * 2.39996)) * sqrt(k / 12.0) * vec2(0.016, 0.030);
-    c += textureLod(mirror, clamp(vec2(at.x, 1.0 - at.y) + off, 0.0, 1.0), level).rgb;
-  }
-  c *= exp(-beyond * 7.0) / 12.0;
+  vec3 c = texture2D(mirror, clamp(vec2(at.x, 1.0 - at.y), 0.001, 0.999)).rgb * exp(-beyond * 9.0);
   float grazing = 1.0 - max(dot(-look, normal), 0.0);
   c = c * c * 6.0;
   c *= smoothstep(-0.25, 0.9, dot(c, vec3(0.33)));
