@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { chompAt, CHOMP_TIME, createGrowth, createReaction, REACTIONS, keyDropAt } from "../../src/intro/scene/reactions.js";
+import { chompAt, CHOMP_TIME, createGlow, createGrowth, createReaction, REACTIONS, keyDropAt } from "../../src/intro/scene/reactions.js";
 import { PARTS, KEY_TRAVEL } from "../../src/intro/scene/parts.js";
 import { T } from "../../src/intro/timeline.js";
 
@@ -55,6 +55,40 @@ test("the motion is the same on a fast and a slow display", () => {
   expect(Math.abs(fast - slow)).toBeLessThan(0.02); // at most one small step apart
 });
 
+test.each(["mug", "redbull", "frameCat", "switch2", "controller", "arduino"])("%s stands flat again while the pointer stays on it: nothing balances on an edge", (name) => {
+  const r = createReaction(name);
+  r.hover(true);
+  const seen = run(r, 4);
+  expect(Math.max(...seen)).toBeGreaterThan(0.1); // a light touch
+  expect(Math.min(...seen)).toBeLessThan(0); // it lands on the other edge too
+  expect(Math.abs(seen.at(-1))).toBeLessThan(0.05);
+});
+
+test("the felt pennant swings far enough to see and is quiet within three seconds", () => {
+  const r = createReaction("figmaFlag");
+  r.click();
+  const seen = run(r, 3);
+  const sway = seen.map((v) => v * REACTIONS.figmaFlag.size * 0.35); // meters at the tip, sideways
+  expect(Math.max(...sway) - Math.min(...sway)).toBeGreaterThan(0.01);
+  expect(Math.abs(seen.at(-1))).toBeLessThan(0.05 * Math.max(...seen));
+});
+
+test("the cat lamp has its next color at once and keeps it until the next tap", () => {
+  const glow = createGlow();
+  expect(glow.color()).toEqual([1, 1, 1]);
+  const colors = [1, 2, 3, 4, 5].map(() => {
+    glow.click();
+    for (let i = 0; i < 9; i += 1) glow.step(1 / 60); // 150 ms
+    const soon = glow.color();
+    for (let i = 0; i < 300; i += 1) glow.step(1 / 60);
+    glow.color().forEach((c, i) => expect(Math.abs(c - soon[i])).toBeLessThan(0.04));
+    expect(glow.moving()).toBe(false);
+    return glow.color().join();
+  });
+  expect(new Set(colors).size).toBe(5);
+  expect(colors[4]).toBe("1,1,1"); // then it is white again
+});
+
 test("the spacebar goes down and up smoothly with the fingertip", () => {
   expect(keyDropAt(0)).toBe(0);
   expect(keyDropAt(T.press + 50)).toBeCloseTo(KEY_TRAVEL, 5);
@@ -71,6 +105,7 @@ test("the piranha bites twice, opens again, and never jumps", () => {
   expect(chompAt(5000)).toBe(0);
   const bites = seen.filter((v, i) => i > 0 && v > 0.8 && v >= seen[i - 1] && v > (seen[i + 1] ?? 0));
   expect(bites).toHaveLength(2);
+  bites.forEach((v) => expect(v).toBeGreaterThan(1.2)); // shut, not half open
   for (let ms = 0; ms < CHOMP_TIME; ms += 1) expect(Math.abs(chompAt(ms + 1) - chompAt(ms))).toBeLessThan(0.03);
 });
 

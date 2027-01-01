@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { chompAt, CHOMP_TIME, createGrowth, createReaction, REACTIONS } from "./reactions.js";
+import { chompAt, CHOMP_TIME, createGlow, createGrowth, createReaction, REACTIONS } from "./reactions.js";
 import { createReactiveMaterial } from "./reactiveMaterial.js";
 
 const HOVER_LIGHT = 0.07; // how much brighter an object is under the pointer
-const GLOWS = [[1.25, 0.72, 0.95], [0.72, 1.05, 1.3], [0.85, 1.25, 0.8], [1.3, 1.0, 0.62]]; // the cat lamp's colors, one per click
 const AXES = { x: new THREE.Vector3(1, 0, 0), z: new THREE.Vector3(0, 0, 1) };
 
 const meshOf = (object) => {
@@ -55,9 +54,9 @@ export default function Reactive({ name, parts, lamp, focus, active, still, onTo
   const group = useRef();
   const over = useRef(false);
   const light = useRef(0);
-  const glow = useRef({ left: 0, next: 0, color: new THREE.Color(1, 1, 1) });
   const reaction = useMemo(() => createReaction(name), [name]);
   const growth = useMemo(() => (config.extra === "grow" ? createGrowth() : null), [config]);
+  const glow = useMemo(() => (name === "cat" ? createGlow() : null), [name]);
   const bite = useRef({ ms: CHOMP_TIME, from: 0 });
 
   const made = useMemo(() => {
@@ -88,10 +87,9 @@ export default function Reactive({ name, parts, lamp, focus, active, still, onTo
     const { uniforms, box, foot } = made;
     light.current += ((over.current ? 1 : 0) - light.current) * (1 - Math.exp(-12 * Math.min(delta, 0.1)));
     uniforms.bright.value = 1 + HOVER_LIGHT * light.current;
-    if (glow.current.left > 0) {
-      glow.current.left = Math.max(0, glow.current.left - delta / 2.6);
-      const k = Math.sin(Math.PI * Math.min(1, (1 - glow.current.left) * 1.15 + 0.0001)) ** 1.2;
-      uniforms.tint.value.setRGB(1, 1, 1).lerp(glow.current.color, glow.current.left > 0 ? Math.max(0, k) : 0);
+    if (glow?.moving()) {
+      glow.step(delta);
+      uniforms.tint.value.setRGB(...glow.color());
     }
     if (growth?.moving()) {
       growth.step(delta);
@@ -116,11 +114,7 @@ export default function Reactive({ name, parts, lamp, focus, active, still, onTo
       growth?.click();
       if (config.extra === "chomp") bite.current = { ms: 0, from: made.uniforms.extra.value };
     }
-    if (name === "cat") {
-      glow.current.color.setRGB(...GLOWS[glow.current.next % GLOWS.length]);
-      glow.current.next += 1;
-      glow.current.left = 1;
-    }
+    glow?.click();
     if (config.switches) lamp.toggle();
     onTouch?.(config.sound);
   };

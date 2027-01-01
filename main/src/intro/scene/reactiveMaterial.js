@@ -1,15 +1,18 @@
 import * as THREE from "three";
 
 // How far a point moves for the soft objects. `k` is 0 where the object is held and 1 at
-// its free end; `move` is the object's spring. Everything else turns as a whole.
+// its free end; `move` is the object's spring. Everything else turns as a whole. The light is
+// painted on, so paper and cloth also say how far they now face up, toward it: `lean`.
 const SHAPES = {
   bend: `float k = pow(clamp((at.y - lo.y) / (hi.y - lo.y), 0.0, 1.0), 1.7);
     at.x += move * size * k; at.y -= abs(move) * size * k * 0.12;`,
   ripple: `float k = clamp((hi.y - at.y) / (hi.y - lo.y), 0.0, 1.0);
     at.z += size * k * (abs(move) * (0.55 + 0.45 * sin(k * 7.5 - move * 5.0)));
-    at.x += size * 0.35 * move * k * k;`,
+    at.x += size * 0.35 * move * k * k;
+    lean = size * abs(move) * (0.55 + 0.45 * sin(k * 7.5 - move * 5.0) + 3.375 * k * cos(k * 7.5 - move * 5.0)) / (hi.y - lo.y);`,
   curl: `float k = clamp((at.x - lo.x) / (hi.x - lo.x) * 0.9 + (hi.y - at.y) / (hi.y - lo.y) - 0.95, 0.0, 1.0);
-    at.z += size * abs(move) * k * k * 1.9; at.x -= size * abs(move) * k * k * 0.35;`,
+    at.z += size * abs(move) * k * k * 1.9; at.x -= size * abs(move) * k * k * 0.35;
+    lean = size * abs(move) * 3.8 * k * (0.63 / (hi.x - lo.x) + 0.7 / (hi.y - lo.y));`,
 };
 
 // Movements only one object has. `extra` is how far along it is.
@@ -43,18 +46,20 @@ export function createReactiveMaterial(source, { kind, size, extra }, box, first
     Object.assign(shader.uniforms, uniforms);
     if (shape) {
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform float move;\nuniform float extra;\nuniform float size;\nuniform vec3 lo;\nuniform vec3 hi;")
+        .replace("#include <common>", "#include <common>\nuniform float move;\nuniform float extra;\nuniform float size;\nuniform vec3 lo;\nuniform vec3 hi;\nvarying float vLean;")
         .replace("#include <begin_vertex>", `#include <begin_vertex>
+        float lean = 0.0;
         if (move != 0.0${special ? ` || extra != ${special.rest}.0` : ""}) {
           vec3 at = (modelMatrix * vec4(transformed, 1.0)).xyz;
           ${special?.code ?? ""}
           ${shape}
           transformed = (inverse(modelMatrix) * vec4(at, 1.0)).xyz;
-        }`);
+        }
+        vLean = lean;`);
     }
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float bright;\nuniform vec3 tint;")
-      .replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor.rgb *= bright * tint;");
+      .replace("#include <common>", `#include <common>\nuniform float bright;\nuniform vec3 tint;${shape ? "\nvarying float vLean;" : ""}`)
+      .replace("#include <opaque_fragment>", `#include <opaque_fragment>\ngl_FragColor.rgb *= bright * tint${shape ? " * clamp(1.0 + 0.7 * vLean, 0.6, 1.35)" : ""};`);
     first.call(source, shader, gl);
   };
   // three.js shares programs between materials that look alike; these do not.
