@@ -28,7 +28,9 @@ const FLEECE = `
   #undef RE_Direct
   #define RE_Direct fleeceDirect
 `;
-const FLEECE_FILL = "reflectedLight.indirectDiffuse *= 3.0;";
+const FLEECE_FILL = "reflectedLight.indirectDiffuse *= 1.5;";
+// Light that reaches the shaded side of a hand has passed through or bounced off skin: darker, and much redder.
+const SKIN_FILL = "reflectedLight.indirectDiffuse *= vec3(1.15, 0.95, 0.85);";
 
 // The film look that the rest of the room was developed with in Blender. Dark navy
 // would be crushed to black by the full contrast, so each material sets its own.
@@ -49,17 +51,19 @@ function develop(material, { contrast, color = 1, direct = "", after = "" }) {
   return material;
 }
 
+const SHADOWS = 2; // the strongest lights; without the second, the sky shines through the hand onto its own fingers
+
 // Light measured in the Blender room at the hand: soft light from all around, plus the lamps and the sun.
-function buildLights(on, off, target) {
+export function buildLights(on, off, target) {
   const probe = new THREE.LightProbe();
   const directed = mixLight(on, off).lights.map(({ dir }, i) => {
     const light = new THREE.DirectionalLight();
     light.target = target;
     light.position.copy(target.position).addScaledVector(new THREE.Vector3(...dir), 1.5);
-    if (i === 0) {
+    if (i < SHADOWS) {
       light.castShadow = true;
-      light.shadow.mapSize.set(2048, 2048);
-      light.shadow.radius = 6;
+      light.shadow.mapSize.setScalar(i === 0 ? 2048 : 1024);
+      light.shadow.radius = i === 0 ? 6 : 8;
       light.shadow.bias = -0.0007;
       light.shadow.normalBias = 0.006;
       Object.assign(light.shadow.camera, { left: -0.42, right: 0.42, top: 0.42, bottom: -0.42, near: 0.7, far: 2.4 });
@@ -95,9 +99,9 @@ export async function loadArm(time, signal) {
   const [gltf, light, skinColor, skinNormal, sleeveColor, sleeveNormal] = results.map((r) => r.value);
   for (const t of [sleeveColor, sleeveNormal]) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.MirroredRepeatWrapping; }
   const arm = armMotion(gltf);
-  arm.hand.material = develop(new THREE.MeshPhysicalMaterial({ map: skinColor, normalMap: skinNormal, roughness: 0.5, specularIntensity: 0.8 }), { contrast: 1.12, direct: SKIN });
+  arm.hand.material = develop(new THREE.MeshPhysicalMaterial({ map: skinColor, normalMap: skinNormal, roughness: 0.5, specularIntensity: 0.8 }), { contrast: 1.12, direct: SKIN, after: SKIN_FILL });
   arm.sleeve.material = develop(new THREE.MeshPhysicalMaterial({
-    map: sleeveColor, normalMap: sleeveNormal, color: new THREE.Color(0.54, 0.55, 0.5), roughness: 1, specularIntensity: 0.12, side: THREE.DoubleSide,
+    map: sleeveColor, normalMap: sleeveNormal, color: new THREE.Color(1.16, 0.99, 0.8), roughness: 1, specularIntensity: 0.12, side: THREE.DoubleSide,
       }), { contrast: 1, color: 0.8, direct: FLEECE, after: FLEECE_FILL });
   arm.meshes.forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
   const target = new THREE.Object3D();

@@ -9,6 +9,20 @@ function withNormals(source) {
   return geometry;
 }
 
+// Shows a shadow and nothing else. The arm's weaker lights shade only the arm
+// itself: here their shadows would come out as dark as the main one.
+export function catcherMaterial(opacity) {
+  const material = new THREE.ShadowMaterial({
+    color: 0x1a0a04, opacity, depthWrite: false, toneMapped: false,
+    polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -6, // no slope factor: it would pull upright key sides in front of the hand
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <shadowmask_pars_fragment>",
+      THREE.ShaderChunk.shadowmask_pars_fragment.replace("i < NUM_DIR_LIGHT_SHADOWS;", "i < 1;"));
+  };
+  return material;
+}
+
 // The light baked into the room does not know about the arm, so the surfaces named
 // here are drawn once more with nothing on them but its shadow. They follow the
 // originals: the spacebar goes down, and its shadow must not stay behind on the fingertip.
