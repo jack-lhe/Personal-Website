@@ -30,6 +30,22 @@ test("while the intro plays the cursor steps out of the picture until the mouse 
   await expect(page.locator("canvas")).toHaveCSS("cursor", "none");
   await page.mouse.move(300, 300);
   await expect(ring(page)).toHaveAttribute("data-state", "open");
+  // The desktop arrives under the sign-in and brings its own arrow for the whole page.
+  await expect(page.getByTestId("intro")).toHaveAttribute("data-phase", "login", { timeout: 15000 });
+  await expect(page.locator(".intro canvas")).toHaveCSS("cursor", "none");
+  await page.mouse.move(320, 300);
+  await expect(page.locator(".intro canvas")).toHaveCSS("cursor", /svg/);
+});
+
+test("a press that ends outside the window does not leave the ring small", async ({ page }) => {
+  await page.goto("/");
+  await idle(page);
+  await page.mouse.move(...EMPTY_DESK);
+  await page.mouse.down();
+  await expect(ring(page)).toHaveClass(/--down/);
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await expect(ring(page)).not.toHaveClass(/--down/);
+  await page.mouse.up();
 });
 
 test("a finger on a touch screen has no cursor", async ({ page }) => {

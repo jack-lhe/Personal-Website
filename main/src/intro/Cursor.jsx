@@ -33,7 +33,7 @@ export default function Cursor({ playing, still }) {
       frame = requestAnimationFrame(draw);
     };
     const onMove = (e) => {
-      if (e.pointerType !== "mouse") { inside = false; show(); return; }
+      if (e.pointerType !== "mouse") { onLeave(); return; }
       inside = true;
       target = e.target;
       cursor.move(e.clientX, e.clientY, performance.now());
@@ -43,7 +43,7 @@ export default function Cursor({ playing, still }) {
     };
     const onDown = (e) => { if (e.pointerType === "mouse") box.current.classList.add("intro-cursor--down"); };
     const onUp = () => box.current.classList.remove("intro-cursor--down");
-    const onLeave = () => { inside = false; show(); };
+    const onLeave = () => { inside = false; cursor.leave(); onUp(); show(); };
 
     // The picture finds out a moment later than the mouse what lies under it.
     const watch = new MutationObserver(show);
@@ -52,7 +52,7 @@ export default function Cursor({ playing, still }) {
     show();
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerdown", onDown);
-    window.addEventListener("pointerup", onUp);
+    for (const end of ["pointerup", "pointercancel", "blur"]) window.addEventListener(end, onUp);
     document.documentElement.addEventListener("pointerleave", onLeave);
     return () => {
       cancelAnimationFrame(frame);
@@ -60,7 +60,7 @@ export default function Cursor({ playing, still }) {
       watch.disconnect();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("pointerup", onUp);
+      for (const end of ["pointerup", "pointercancel", "blur"]) window.removeEventListener(end, onUp);
       document.documentElement.removeEventListener("pointerleave", onLeave);
     };
   }, [still]);
@@ -69,8 +69,8 @@ export default function Cursor({ playing, still }) {
   return (
     <div ref={box} className="intro-cursor" data-testid="intro-cursor" data-state="hidden" aria-hidden="true">
       <svg viewBox="-24 -24 48 48" width="48" height="48">
-        <circle className="intro-cursor-shade" r="15" pathLength="100" />
-        <circle className="intro-cursor-ring" r="15" pathLength="100" />
+        <rect className="intro-cursor-shade" x="-15" y="-15" width="30" height="30" rx="15" pathLength="100" />
+        <rect className="intro-cursor-ring" x="-15" y="-15" width="30" height="30" rx="15" pathLength="100" />
       </svg>
     </div>
   );

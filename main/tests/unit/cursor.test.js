@@ -1,4 +1,4 @@
-import { REST_AFTER, createCursor } from "../../src/intro/cursor.js";
+import { LEASH, REST_AFTER, createCursor } from "../../src/intro/cursor.js";
 
 const run = (c, seconds, fps) => { for (let i = 0; i < Math.round(seconds * fps); i += 1) c.step(1 / fps); return c.at(); };
 
@@ -26,8 +26,22 @@ test("the ring follows a little behind, arrives without overshooting, and then r
 
 test("it follows equally fast on a slow and a fast display", () => {
   const far = (fps) => { const c = createCursor(); c.move(0, 0); c.move(100, 0); return run(c, 0.1, fps).x; };
-  expect(Math.abs(far(30) - far(240))).toBeLessThan(1);
+  expect(Math.abs(far(30) - far(240))).toBeLessThan(3);
   expect(far(60)).toBeGreaterThan(70); // near the hand, not dragging behind it
+});
+
+test("however fast the hand is, the point stays inside the ring", () => {
+  const c = createCursor();
+  c.move(0, 0);
+  for (let i = 1; i < 30; i += 1) { c.move(i * 60, 0); c.step(1 / 60); expect(i * 60 - c.at().x).toBeLessThanOrEqual(LEASH + 1e-6); }
+});
+
+test("a mouse that left the window comes back where it enters, the ring does not fly across", () => {
+  const c = createCursor();
+  c.move(0, 0); c.leave();
+  expect(c.at().seen).toBe(false);
+  c.move(900, 400);
+  expect(c.at()).toMatchObject({ x: 900, y: 400, seen: true });
 });
 
 test("without motion the ring is always exactly on the pointer", () => {

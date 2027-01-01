@@ -3,6 +3,7 @@
 // little behind, and closes in on whatever can be clicked.
 const PULL = 16; // per second: how eagerly the ring follows
 const THERE = 0.2; // px
+export const LEASH = 9; // px: the ring never falls so far behind that the point leaves it
 export const REST_AFTER = 1600; // ms: while the film plays, a mouse that lies still disappears
 
 // Things in the picture have no element of their own, so the canvas tells when one is under the mouse.
@@ -21,8 +22,11 @@ export function createCursor({ still = false } = {}) {
       const k = 1 - Math.exp(-PULL * seconds);
       x += (toX - x) * k;
       y += (toY - y) * k;
-      if (Math.hypot(toX - x, toY - y) < THERE) { x = toX; y = toY; }
+      const behind = Math.hypot(toX - x, toY - y);
+      if (behind < THERE) { x = toX; y = toY; }
+      else if (behind > LEASH) { x = toX + ((x - toX) * LEASH) / behind; y = toY + ((y - toY) * LEASH) / behind; }
     },
+    leave() { seen = false; },
     at: () => ({ x, y, seen }),
     moving: () => x !== toX || y !== toY,
     resting: (now) => now - movedAt >= REST_AFTER,
