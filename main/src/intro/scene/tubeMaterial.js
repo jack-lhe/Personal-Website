@@ -118,7 +118,7 @@ void main() {
   vec3 lit = col * gain * falloff * hum * edge.x * edge.y;
 
   // Switched-off glass is gray, not black, and mirrors the room behind the visitor.
-  vec2 rim = smoothstep(vec2(0.5), vec2(0.491, 0.488), abs(c)); // the gray runs up to the bezel, which shades only its very edge
+  vec2 rim = smoothstep(vec2(0.5), vec2(0.452, 0.436), abs(c)); // the reflection fades out toward the bezel, over about 15 pixels
   float shine = min(1.0, dot(lit, vec3(0.3, 0.6, 0.1))); // a bright picture drowns the reflections
   lit += mirrored() * 0.75 * (1.0 - close) * (1.0 - 0.6 * shine) * rim.x * rim.y;
 
@@ -130,7 +130,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-const GLASS = { day: [0.031, 0.0375, 0.0345], night: [0.0078, 0.0094, 0.0088] }; // as in the baked picture of the glass
+const GLASS = { day: [0.031, 0.0375, 0.0345], night: [0.0172, 0.0207, 0.0194] }; // as in the baked picture of the glass
 
 export function createTube(screen, mirror, day = true) {
   const glass = new THREE.Vector3(...GLASS[day ? "day" : "night"]);

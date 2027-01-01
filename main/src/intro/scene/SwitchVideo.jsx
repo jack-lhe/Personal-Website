@@ -6,7 +6,7 @@ import { placeSwitchLight, setSwitchLight, switchLight } from "./switchLight.js"
 
 // The game running on the Switch. The still picture baked into the model stays until the
 // video has a frame to show, and comes back if the video cannot be loaded.
-const LEVEL = { day: 0.76, night: 0.5 }; // as bright as a real screen in this room, and never brighter than the computer
+const LEVEL = { day: 0.76, night: 0.72 }; // as bright as a real screen in this room, and never brighter than the computer
 const VEIL = { day: [0.0125, 0.0095, 0.0068], night: [0.0012, 0.0012, 0.0018] }; // the room in the glass: black is never quite black
 
 export default function SwitchVideo({ part, video, day, getElapsed }) {
