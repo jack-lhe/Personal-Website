@@ -8,10 +8,12 @@ const HOT = { arrow: [0, 0, 0], beam: [1, 10, 10], hourglass: [2, 10, 10] }; // 
 const vertexShader = `
 varying vec2 vUv;
 varying vec3 vAt;
+varying vec2 vWindow;
 void main() {
   vUv = uv;
   vAt = (modelMatrix * vec4(position, 1.0)).xyz;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vWindow = gl_Position.xy / gl_Position.w * 0.5;
 }`;
 
 // The picture as a color tube shows it. Every pattern fades out before it gets
@@ -24,6 +26,7 @@ uniform vec3 pointer;  // left, top, column (negative: hidden)
 uniform vec2 spread;   // part of the glass the picture covers
 uniform float gain;
 uniform float haze;     // glow of the empty picture while the tube warms up
+uniform float blur;    // 1: out of focus
 uniform float close;   // 0 from the desk, 1 when the glass fills the window
 uniform float roll;
 uniform float stripes; // 0 when the window will resize the drawing, which would turn stripes into bands
@@ -31,6 +34,7 @@ uniform sampler2D mirror; // the room behind the visitor: 150 by 80 degrees of i
 uniform vec3 glassAt;
 varying vec2 vUv;
 varying vec3 vAt;
+varying vec2 vWindow; // place in the window, -0.5 to 0.5
 
 // What the curved glass mirrors at this point. The glass bulges like a piece of a ball,
 // so the room looks small and bends, and it slides when the camera moves.
@@ -40,7 +44,10 @@ vec3 mirrored() {
   vec3 away = reflect(look, normal);
   vec2 angle = vec2(atan(away.x, away.z), asin(clamp(away.y, -1.0, 1.0)));
   vec2 at = 0.5 + (angle * 2.2 - vec2(0.30, 0.10)) / vec2(2.618, 1.396);
-  vec3 c = textureLod(mirror, clamp(vec2(at.x, 1.0 - at.y), 0.0, 1.0), 2.6).rgb;
+  // Past the edge of the room's picture there is nothing to show: blur it and let it go dark.
+  vec2 past = max(abs(at - 0.5) - 0.48, 0.0);
+  float beyond = past.x + past.y;
+  vec3 c = textureLod(mirror, clamp(vec2(at.x, 1.0 - at.y), 0.0, 1.0), 2.6 + min(4.0, beyond * 40.0)).rgb * exp(-beyond * 7.0);
   float grazing = 1.0 - max(dot(-look, normal), 0.0);
   c = c * c * 6.0;
   c *= smoothstep(-0.25, 0.9, dot(c, vec3(0.33)));
@@ -53,7 +60,8 @@ vec3 picture(vec2 p) {
   vec2 w = clamp(fwidth(at), 0.0001, 1.0);
   vec2 cell = floor(at - 0.5) + 0.5;
   vec2 f = clamp((at - cell - 0.5) / max(w, 0.45) + 0.5, 0.0, 1.0);
-  return texture2D(map, (cell + f) / vec2(640.0, 480.0)).rgb;
+  vec3 sharp = texture2D(map, (cell + f) / vec2(640.0, 480.0)).rgb;
+  return blur > 0.0 ? mix(sharp, textureLod(map, p, 1.0 + 2.0 * blur).rgb, min(1.0, blur * 1.6)) : sharp;
 }
 
 void main() {
@@ -61,7 +69,7 @@ void main() {
   c *= 1.0 + 0.035 * dot(c, c) * 2.0; // picture bows out a little less than the glass
   vec2 p = c / max(spread, vec2(0.0001)) + 0.5;
   vec2 soft = max(fwidth(p), vec2(0.0015));
-  soft.y = max(soft.y, 0.45 * smoothstep(1.0, 0.1, spread.y)); // while it opens, the picture has no sharp edge
+  soft = max(soft, vec2(0.03 * blur));
   vec2 edge = smoothstep(vec2(0.0), soft, p) * smoothstep(vec2(0.0), soft, 1.0 - p);
 
   // The three beams meet exactly in the middle and drift apart slightly at the sides.
@@ -92,16 +100,21 @@ void main() {
   vec3 stripe = 0.5 + 0.5 * cos(6.28318 * (gl_FragCoord.x / 3.0 - vec3(0.0, 1.0, 2.0) / 3.0));
   col *= 1.0 + close * stripes * 0.18 * (stripe - 0.5);
 
-  float falloff = 1.0 - 0.55 * dot(c, c);
+  // Corners are darker. Close up the window shows only the upper part of the glass, so
+  // measure from the middle of what is seen: all four corners then darken alike.
+  vec2 off = mix(c, vWindow, close);
+  float falloff = 1.0 - 0.55 * dot(off, off);
   float hum = 1.0 + 0.012 * sin(6.28318 * (vUv.y + roll));
   vec3 lit = col * gain * falloff * hum * edge.x * edge.y;
 
   // Switched-off glass is gray, not black, and mirrors the room behind the visitor.
   vec2 rim = smoothstep(vec2(0.5), vec2(0.455, 0.44), abs(c));
-  lit += (mirrored() * 0.6 + 0.004) * (1.0 - close) * (0.35 + 0.65 * rim.x * rim.y);
+  float shine = min(1.0, dot(lit, vec3(0.3, 0.6, 0.1))); // a bright picture drowns the reflections
+  lit += (mirrored() * 0.6 + 0.004) * (1.0 - close) * (1.0 - 0.6 * shine) * rim.x * rim.y;
 
-  // Added to the dark glass underneath, whose reflections fade as the picture fills the view.
-  float cover = close * 0.9 * step(0.0001, gain);
+  // Added to the dark glass underneath, whose own baked reflections are coarse and must be
+  // gone by the time the picture fills the view.
+  float cover = max(smoothstep(0.0, 0.8, close), 0.8 * shine);
   gl_FragColor = vec4(lit, cover);
   #include <colorspace_fragment>
 }`;
@@ -114,7 +127,8 @@ export function createTube(screen, mirror) {
     spread: { value: new THREE.Vector2(0, 0) },
     gain: { value: 0 },
     haze: { value: 0 },
-mirror: { value: mirror },
+    blur: { value: 0 },
+    mirror: { value: mirror },
     glassAt: { value: new THREE.Vector3(...SCREEN.center) },
     close: { value: 0 },
     roll: { value: 0 },
@@ -128,6 +142,7 @@ mirror: { value: mirror },
     uniforms.spread.value.set(tube.width, tube.height);
     uniforms.gain.value = tube.gain;
     uniforms.haze.value = tube.haze;
+    uniforms.blur.value = tube.soft;
     uniforms.close.value = zoom ** 3;
     uniforms.roll.value = still ? 0 : (ms / 5200) % 1;
     uniforms.stripes.value = exact ? 1 : 0;

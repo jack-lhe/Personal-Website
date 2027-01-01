@@ -3,27 +3,36 @@
 import { T, coverDistance } from "./timeline.js";
 import { BOXES, screenAt, sinceSwitch } from "./win95.js";
 
-const clamp = (v) => Math.min(1, Math.max(0, v));
-const easeOut = (t) => 1 - (1 - clamp(t)) ** 3;
+const span = (ms, from, length) => Math.min(1, Math.max(0, (ms - from) / length));
+const smooth = (t) => t * t * (3 - 2 * t);
+const easeOut = (t) => 1 - (1 - t) ** 3;
 
-const SWITCHES = 1100; // after power-on, each new kind of screen is a change of video mode
+const PICTURE_AT = T.bootStart + 150; // the power light is on before the tube can show anything
+const WARM = 600;
+const LEVEL = { splash: 0.8 }; // its clouds are close to white: at full level they would lose their color
 
-// width and height: how much of the glass the picture covers. gain: its brightness.
-// haze: light where the picture is black.
+// The small green light on the case.
+export const powerAt = (ms) => span(ms, T.bootStart, 60);
+
+// A cold tube fades up. The whole picture is there from the first moment, dim, soft and
+// a touch small, until the cathodes are hot and the high voltage has settled.
+// width, height: how much of the glass the picture covers. gain: its brightness.
+// haze: light where the picture is black. soft: 1 is out of focus.
 export function tubeAt(ms, still = false) {
-  if (still) return { width: 1, height: 1, gain: 1, haze: 0 };
-  const t = ms - T.bootStart;
-  if (t < 0) return { width: 0, height: 0, gain: 0, haze: 0 };
-  const open = (t - 110) / 300;
-  // A line first, then the picture springs open a little too far and settles.
-  const height = 0.008 + 0.992 * (easeOut(open) + 0.035 * Math.sin(Math.PI * clamp((open - 0.45) / 1.6)) * (open > 0.45 ? 1 : 0));
-  const width = 0.15 + 0.85 * easeOut(t / 130);
-  const warm = 0.45 + 0.55 * easeOut((t - 110) / 900);
-  const line = 1.5 * (1 - easeOut(open)); // all the light in one line looks brighter
-  const swell = t < SWITCHES ? 1 : 0.2 + 0.8 * easeOut(sinceSwitch(ms) / 260); // the tube needs a moment to lock on
+  if (still) return { width: 1, height: 1, gain: 1, haze: 0, soft: 0 };
+  if (ms < PICTURE_AT) return { width: 1, height: 1, gain: 0, haze: 0, soft: 1 };
+  const warm = smooth(span(ms, PICTURE_AT, WARM));
+  const size = 0.965 + 0.035 * easeOut(span(ms, PICTURE_AT, WARM));
+  const { mode } = screenAt(ms);
+  const lock = mode === "starting" ? 1 : 0.9 + 0.1 * easeOut(span(sinceSwitch(ms), 0, 140)); // after a change of video mode
   const flicker = 0.007 * Math.sin(ms * 0.377) + 0.005 * Math.sin(ms * 0.0131);
-  const haze = 0.5 * (1 - easeOut(open)) ** 2.5 + 0.016 * (1 - easeOut((t - 250) / 1100)); // even black glows at first
-  return { width, height, gain: (warm + line) * (1 + flicker) * swell, haze };
+  return {
+    width: size,
+    height: size,
+    gain: warm * lock * (LEVEL[mode] ?? 1) * (1 + flicker),
+    haze: 0.07 * (1 - smooth(span(ms, PICTURE_AT + 150, WARM - 150))), // even black glows at first
+    soft: 1 - smooth(span(ms, PICTURE_AT, WARM)),
+  };
 }
 
 // Average color of each screen, in linear light.

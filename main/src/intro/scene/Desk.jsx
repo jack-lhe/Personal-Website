@@ -9,7 +9,8 @@ import { createTube } from "./tubeMaterial.js";
 import { addScreenGlow, setScreenGlow } from "./screenGlow.js";
 import { timelineAt } from "../timeline.js";
 import { screenAt } from "../win95.js";
-import { screenLight, tubeAt } from "../tube.js";
+import { powerAt, screenLight, tubeAt } from "../tube.js";
+import { createPowerLight } from "./powerLight.js";
 
 const COMPUTER = ["computer", "keyboard", "spacebar", "screen"]; // clicking any of these starts the intro
 const TOUCHED = Object.keys(REACTIONS);
@@ -58,6 +59,8 @@ export default function Desk({ parts, art, day, getElapsed, started, still, onSt
   const gl = useThree((s) => s.gl);
   const lit = useLitScreen(parts.screen, art, day);
   useGlow(parts);
+  const power = useMemo(createPowerLight, []);
+  useEffect(() => power.dispose, [power]);
   const keyUp = useMemo(() => parts.spacebar.position.y, [parts]);
 
   useFrame(({ gl }) => {
@@ -67,6 +70,7 @@ export default function Desk({ parts, art, day, getElapsed, started, still, onSt
     lit.screen.draw(shown);
     lit.tube.update({ pointer: shown.pointer, tube: tubeAt(ms, still), zoom: now.zoom, ms, still, exact: gl.getPixelRatio() === window.devicePixelRatio });
     setScreenGlow(screenLight(ms, still));
+    power.set(powerAt(ms));
     parts.spacebar.position.y = keyUp - keyDropAt(ms);
   });
 
@@ -81,6 +85,7 @@ export default function Desk({ parts, art, day, getElapsed, started, still, onSt
       >
         {COMPUTER.map((name) => <primitive key={name} object={parts[name]} />)}
         <mesh geometry={lit.geometry} material={lit.tube.material} position={[0, 0, 0.0004]} />
+        <primitive object={power.mesh} />
       </group>
     </>
   );
