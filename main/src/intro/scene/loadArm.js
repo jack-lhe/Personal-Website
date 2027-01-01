@@ -10,7 +10,7 @@ import { get, loadModel, loadTexture } from "./loadDesk.js";
 // keyboard the fingers are open, so to the right of it most of that shade goes.
 const SKIN = `
   float skinOpen() {
-    float away = smoothstep(0.19, 0.29, -vViewPosition.x);
+    float away = smoothstep(0.15, 0.205, -vViewPosition.x);
     return mix(smoothstep(0.20, 0.80, vColor.a), 1.0, 0.8 * away);
   }
   void skinDirect(const in IncidentLight light, const in vec3 position, const in vec3 normal, const in vec3 view, const in vec3 coat, const in PhysicalMaterial material, inout ReflectedLight reflected) {
