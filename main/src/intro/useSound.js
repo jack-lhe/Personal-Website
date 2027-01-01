@@ -15,6 +15,7 @@ export function useSound(sceneReady) {
 
   const actions = useMemo(() => ({ // never change, so muting does not disturb the running intro
     start: (ms) => sound.current.start(ms),
+    touch: (material) => sound.current.touch(material),
     update: (ms) => sound.current.update(ms),
     finish: () => sound.current.finish(),
   }), []);

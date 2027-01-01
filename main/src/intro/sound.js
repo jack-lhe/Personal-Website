@@ -38,6 +38,23 @@ export const SOUNDS = {
   "mouse-up": { file: "mouse-up.wav", bus: "near", gain: 0.26, pan: 0.15, lead: 2 },
 };
 
+// The things on the desk, by what they are made of. Heard when touched.
+const TOUCH_GAP = 90; // ms
+const TOUCH_PITCH = 0.04; // no two touches are quite the same
+export const TOUCHES = {
+  silicone: { file: "touch-silicone.mp3", gain: 0.188 },
+  plush: { file: "touch-plush.mp3", gain: 0.13 },
+  felt: { file: "touch-felt.mp3", gain: 0.094 },
+  fabric: { file: "touch-fabric.mp3", gain: 0.114 },
+  paper: { file: "touch-paper.mp3", gain: 0.176 },
+  ceramic: { file: "touch-ceramic.mp3", gain: 0.108 },
+  can: { file: "touch-can.mp3", gain: 0.164 },
+  wood: { file: "touch-wood.mp3", gain: 0.11 },
+  plastic: { file: "touch-plastic.mp3", gain: 0.182 },
+  metal: { file: "touch-metal.mp3", gain: 0.157 },
+  leaf: { file: "touch-leaf.mp3", gain: 0.076 },
+};
+
 // What happens on the computer's screen, read off the screen itself. Worked out
 // once, while the sounds load, so the key press has nothing to wait for.
 let onScreen;
@@ -108,8 +125,11 @@ export function createSound({ day }) {
   let muted = getMuted();
   let leaving = false;
   let loading = null;
+  let started = false;
+  let inRoom = false;
+  let lastTouch = -Infinity;
 
-  const fileOf = (name) => SOUNDS[name].file ?? `${name}-${day ? "day" : "night"}.mp3`;
+  const fileOf = (name) => (SOUNDS[name] ?? TOUCHES[name]).file ?? `${name}-${day ? "day" : "night"}.mp3`;
   const quiet = (promise) => promise?.catch?.(() => {});
   const glide = (param, value, seconds, when = ctx.currentTime) => param.setTargetAtTime(value, when, seconds);
 
@@ -121,7 +141,7 @@ export function createSound({ day }) {
       screenCues();
       let decoder;
       try { decoder = new Offline(2, 1, 44100); } catch (e) { return; }
-      await Promise.all(Object.keys(SOUNDS).map(async (name) => {
+      await Promise.all(Object.keys({ ...SOUNDS, ...TOUCHES }).map(async (name) => {
         try {
           const answer = await fetch(BASE + fileOf(name));
           if (answer.ok) buffers[name] = await decoder.decodeAudioData(await answer.arrayBuffer());
@@ -136,9 +156,12 @@ export function createSound({ day }) {
     quiet(document.hidden ? ctx.suspend() : ctx.resume());
   }
 
-  // Must be called from the visitor's own key press or click.
-  function start(from) {
-    if (ctx) return;
+  // Opens the speakers. Browsers allow it only once the visitor has pressed or clicked.
+  function wake() {
+    if (ctx) {
+      if (!document.hidden) quiet(ctx.resume());
+      return;
+    }
     try {
       ctx = new window.AudioContext();
       const master = ctx.createGain();
@@ -153,11 +176,44 @@ export function createSound({ day }) {
       }
       bus.master = master;
       quiet(ctx.resume());
-      pending = cuesFor(from);
       document.addEventListener("visibilitychange", onVisibility);
     } catch (e) {
       ctx = null;
     }
+  }
+
+  // Must be called from the visitor's own key press or click.
+  function start(from) {
+    if (started || leaving) return;
+    started = true;
+    wake();
+    pending = cuesFor(from);
+  }
+
+  function enterRoom() {
+    if (ctx && !leaving) play({ name: "room", at: 0 }, 0);
+  }
+
+  // Something on the desk was touched. Never starts the intro or its music.
+  function touch(material) {
+    const sound = TOUCHES[material];
+    const now = performance.now();
+    if (!sound || muted || leaving || now - lastTouch < TOUCH_GAP) return;
+    if (!ctx && globalThis.navigator?.userActivation?.hasBeenActive === false) return; // only passing over
+    lastTouch = now;
+    wake();
+    if (!ctx) return;
+    enterRoom();
+    loading?.then(enterRoom); // in case its file is still on the way
+    if (!buffers[material]) return;
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = buffers[material];
+    source.playbackRate.value = 1 + (Math.random() * 2 - 1) * TOUCH_PITCH;
+    gain.gain.value = sound.gain;
+    source.connect(gain);
+    gain.connect(bus.near);
+    source.start(ctx.currentTime, 0);
   }
 
   function play(cue, ms) {
@@ -166,6 +222,10 @@ export function createSound({ day }) {
     const late = ms - cue.at;
     if (!buffer) return late > TOO_LATE && !sound.long; // wait for it while it still makes sense
     if (late > TOO_LATE && !sound.long) return true;
+    if (cue.name === "room") {
+      if (inRoom) return true; // a touch already opened it
+      inRoom = true;
+    }
     const now = ctx.currentTime;
     const ideal = now - (late + (sound.lead ?? 0)) / 1000 - (ctx.outputLatency || 0);
     const when = Math.max(now, ideal);
@@ -218,6 +278,7 @@ export function createSound({ day }) {
   return {
     load,
     start,
+    touch,
     update,
     setMuted(value) {
       muted = value;

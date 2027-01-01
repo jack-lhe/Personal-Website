@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import { T } from "../../src/intro/timeline.js";
 import { CLICKS, NAME_LENGTH, screenAt } from "../../src/intro/win95.js";
-import { SOUNDS, createSound, cuesFor, getMuted, setMuted } from "../../src/intro/sound.js";
+import { SOUNDS, TOUCHES, createSound, cuesFor, getMuted, setMuted } from "../../src/intro/sound.js";
 
 const named = (cues, name) => cues.filter((c) => c.name === name);
 const only = (cues, name) => { expect(named(cues, name)).toHaveLength(1); return named(cues, name)[0]; };
@@ -154,4 +154,92 @@ test("no audio, blocked audio and missing files are all silent, never errors", a
   const blocked = createSound({ day: true });
   await blocked.load();
   blocked.start(0); blocked.update(50); blocked.stop();
+});
+
+const MATERIALS = ["silicone", "plush", "felt", "fabric", "paper", "ceramic", "can", "wood", "plastic", "metal", "leaf"];
+async function touchable(options) {
+  const log = fakeAudio();
+  const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+  const sound = createSound({ day: true });
+  if (options?.load !== false) await sound.load();
+  return { log, clock, sound, touches: () => log.played.filter((p) => p.buffer.file.startsWith("touch-")) };
+}
+describe("touching the things on the desk", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  test("every material has its own sound", () => {
+    expect(Object.keys(TOUCHES).sort()).toEqual([...MATERIALS].sort());
+    expect(new Set(Object.values(TOUCHES).map((t) => t.file)).size).toBe(MATERIALS.length);
+    MATERIALS.forEach((name) => expect(SOUNDS[name]).toBeUndefined());
+  });
+  test("a touch is heard at once, from its very beginning, at a slightly different pitch each time", async () => {
+    const { log, clock, sound, touches } = await touchable();
+    const rates = new Set();
+    const make = window.AudioContext.prototype.createBufferSource;
+    window.AudioContext.prototype.createBufferSource = function () { const s = make.call(this); log.sources = [...(log.sources ?? []), s]; return s; };
+    window.AudioContext.prototype.outputLatency = 0.05;
+    for (let i = 0; i < 40; i++) { clock.mockReturnValue(1000 + i * 100); sound.touch(MATERIALS[i % MATERIALS.length]); }
+    expect(touches()).toHaveLength(40);
+    touches().forEach((p) => { expect(p.when).toBe(10); expect(p.offset).toBe(0); });
+    log.sources.filter((s) => s.buffer.file.startsWith("touch-")).forEach((s) => {
+      rates.add(s.playbackRate.value);
+      expect(Math.abs(s.playbackRate.value - 1)).toBeLessThanOrEqual(0.04);
+    });
+    expect(rates.size).toBeGreaterThan(10);
+  });
+  test("at most one touch every 90 ms, whatever is touched", async () => {
+    const { clock, sound, touches } = await touchable();
+    sound.touch("can");
+    clock.mockReturnValue(1089); sound.touch("wood");
+    expect(touches()).toHaveLength(1);
+    clock.mockReturnValue(1090); sound.touch("wood");
+    expect(touches()).toHaveLength(2);
+  });
+  test("a touch brings in the room, once, and nothing else of the intro", async () => {
+    const { log, clock, sound } = await touchable();
+    sound.touch("plush");
+    clock.mockReturnValue(2000); sound.touch("plush");
+    expect(log.played.map((p) => p.buffer.file).sort()).toEqual(["room-day.mp3", "touch-plush.mp3", "touch-plush.mp3"]);
+  });
+  test("the intro can still start after a touch, in the same room", async () => {
+    const { log, sound } = await touchable();
+    sound.touch("plush");
+    sound.start(0);
+    sound.update(0);
+    expect(log.contexts).toHaveLength(1);
+    expect(at(log, "room-day")).toHaveLength(1);
+    expect(at(log, "bed")).toHaveLength(1);
+  });
+  test("before the files are here a touch is silent, and the room follows when they are", async () => {
+    const { log, sound, touches } = await touchable({ load: false });
+    const loaded = sound.load();
+    sound.touch("leaf");
+    expect(log.played).toEqual([]);
+    await loaded;
+    await Promise.resolve();
+    expect(touches()).toEqual([]);
+    expect(at(log, "room-day")).toHaveLength(1);
+  });
+  test("muted, unknown, or after leaving: nothing is played", async () => {
+    const { log, clock, sound } = await touchable();
+    sound.touch("lava");
+    sound.setMuted(true);
+    sound.touch("can");
+    expect(log.contexts).toHaveLength(0);
+    sound.setMuted(false);
+    sound.touch("can");
+    const before = log.played.length;
+    sound.stop();
+    clock.mockReturnValue(5000); sound.touch("can");
+    expect(log.played).toHaveLength(before);
+  });
+  test("passing over things before the first click does not ask for the speakers", async () => {
+    const { log, sound } = await touchable();
+    vi.stubGlobal("navigator", { userActivation: { hasBeenActive: false } });
+    sound.touch("can");
+    expect(log.contexts).toHaveLength(0);
+    vi.stubGlobal("navigator", { userActivation: { hasBeenActive: true } });
+    sound.touch("can");
+    expect(log.contexts).toHaveLength(1);
+  });
 });
