@@ -103,7 +103,8 @@ export async function loadArm(time, signal) {
   arm.hand.material = develop(new THREE.MeshPhysicalMaterial({ map: skinColor, normalMap: skinNormal, roughness: 0.5, specularIntensity: 0.8 }), { contrast: 1.12, direct: SKIN, after: SKIN_FILL });
   arm.sleeve.material = develop(new THREE.MeshPhysicalMaterial({
     map: sleeveColor, normalMap: sleeveNormal, color: new THREE.Color(0.98, 0.98, 1.06), roughness: 1, specularIntensity: 0.12, side: THREE.DoubleSide,
-      }), { contrast: 1, color: 0.8, direct: FLEECE, after: FLEECE_FILL });
+  }), { ...(time === "day" ? { contrast: 1, color: 0.8 } : { contrast: 0.95, color: 0.5 }), // moonlight on navy: nearly gray, and never quite black
+     direct: FLEECE, after: FLEECE_FILL });
   arm.meshes.forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
   const target = new THREE.Object3D();
   target.position.copy(arm.object.position).add(new THREE.Vector3(0.14, 0.03, 0.13));
