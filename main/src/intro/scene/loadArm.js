@@ -3,26 +3,46 @@ import { armMotion } from "./arm.js";
 import { mixLight } from "./armLight.js";
 import { get, loadModel, loadTexture } from "./loadDesk.js";
 
-// Skin lets a little light through: red reaches past the edge of the shadow.
-const SKIN_GLOW = `
-  #if NUM_DIR_LIGHTS > 0
-    float lit = dot(geometryNormal, directionalLights[0].direction);
-    float through = max(0.0, (lit + 0.45) / 1.45) - max(0.0, lit);
-    reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.30, 0.075, 0.035) * through * directionalLights[0].color;
-  #endif
+// Skin lets a little light through: red reaches past the edge of the light, but
+// only where that light arrives. What the arm itself shades stays dark.
+const SKIN = `
+  void skinDirect(const in IncidentLight light, const in vec3 position, const in vec3 normal, const in vec3 view, const in vec3 coat, const in PhysicalMaterial material, inout ReflectedLight reflected) {
+    RE_Direct_Physical(light, position, normal, view, coat, material, reflected);
+    float lit = dot(normal, light.direction);
+    float through = max(0.0, (lit + 0.35) / 1.35) - max(0.0, lit);
+    reflected.directDiffuse += BRDF_Lambert(material.diffuseColor) * vec3(0.55, 0.13, 0.06) * through * light.color;
+  }
+  #undef RE_Direct
+  #define RE_Direct skinDirect
 `;
 
-// The film look that the rest of the room was developed with in Blender.
-const FILM = `
-  gl_FragColor.rgb = mix(vec3(0.46), gl_FragColor.rgb, 1.12);
+// Fleece: the fuzz wraps light around the arm, so the sun fades out over a few
+// centimeters, and it catches more of the light that fills the room than flat cloth does.
+const FLEECE = `
+  void fleeceDirect(const in IncidentLight light, const in vec3 position, const in vec3 normal, const in vec3 view, const in vec3 coat, const in PhysicalMaterial material, inout ReflectedLight reflected) {
+    IncidentLight soft = light;
+    float lit = dot(normal, light.direction);
+    soft.color *= smoothstep(0.0, 0.42, lit);
+    RE_Direct_Physical(soft, position, normal, view, coat, material, reflected);
+  }
+  #undef RE_Direct
+  #define RE_Direct fleeceDirect
+`;
+const FLEECE_FILL = "reflectedLight.indirectDiffuse *= 3.0;";
+
+// The film look that the rest of the room was developed with in Blender. Dark navy
+// would be crushed to black by the full contrast, so each material sets its own.
+const film = (contrast) => `
+  gl_FragColor.rgb = mix(vec3(0.46), gl_FragColor.rgb, ${contrast.toFixed(2)});
 `;
 
-function develop(material, extra = "") {
-  material.customProgramCacheKey = () => extra; // each material keeps its own version
+function develop(material, { contrast, direct = "", after = "" }) {
+  material.customProgramCacheKey = () => contrast + direct + after; // each material keeps its own version
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${extra}`)
-      .replace("#include <colorspace_fragment>", `#include <colorspace_fragment>\n${FILM}`);
+      .replace("#include <lights_physical_pars_fragment>", `#include <lights_physical_pars_fragment>\n${direct}`)
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${after}`)
+      .replace("#include <colorspace_fragment>", `#include <colorspace_fragment>\n${film(contrast)}`);
   };
   return material;
 }
@@ -37,9 +57,9 @@ function buildLights(on, off, target) {
     if (i === 0) {
       light.castShadow = true;
       light.shadow.mapSize.set(2048, 2048);
-      light.shadow.radius = 3.5;
+      light.shadow.radius = 6;
       light.shadow.bias = -0.0007;
-      light.shadow.normalBias = 0.0034;
+      light.shadow.normalBias = 0.006;
       Object.assign(light.shadow.camera, { left: -0.42, right: 0.42, top: 0.42, bottom: -0.42, near: 0.7, far: 2.4 });
       light.shadow.camera.updateProjectionMatrix();
     }
@@ -73,11 +93,10 @@ export async function loadArm(time, signal) {
   const [gltf, light, skinColor, skinNormal, sleeveColor, sleeveNormal] = results.map((r) => r.value);
   for (const t of [sleeveColor, sleeveNormal]) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.MirroredRepeatWrapping; }
   const arm = armMotion(gltf);
-  arm.hand.material = develop(new THREE.MeshPhysicalMaterial({ map: skinColor, normalMap: skinNormal, roughness: 0.5, specularIntensity: 0.8 }), SKIN_GLOW);
+  arm.hand.material = develop(new THREE.MeshPhysicalMaterial({ map: skinColor, normalMap: skinNormal, roughness: 0.5, specularIntensity: 0.8 }), { contrast: 1.12, direct: SKIN });
   arm.sleeve.material = develop(new THREE.MeshPhysicalMaterial({
-    map: sleeveColor, normalMap: sleeveNormal, roughness: 0.95, side: THREE.DoubleSide,
-    sheen: 0.12, sheenRoughness: 0.6, sheenColor: new THREE.Color(0.25, 0.32, 0.6),
-  }));
+    map: sleeveColor, normalMap: sleeveNormal, color: new THREE.Color(0.54, 0.55, 0.5), roughness: 1, specularIntensity: 0.12, side: THREE.DoubleSide,
+      }), { contrast: 1, direct: FLEECE, after: FLEECE_FILL });
   arm.meshes.forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
   const target = new THREE.Object3D();
   target.position.copy(arm.object.position).add(new THREE.Vector3(0.14, 0.03, 0.13));

@@ -1141,6 +1141,36 @@ const UPDATE_LOG = [
   ]},
 ];
 
+// The licenses of this work ask for its maker's name, a link and what was changed.
+const DESK_CREDITS = [
+  { what: "Keyboard", by: "timblewee", url: "https://sketchfab.com/3d-models/63aec0874c184b53becb74b792588e69", license: "CC BY 4.0", changed: "new badge and colors" },
+  { what: "PlayStation 2", by: "Dolgov12", url: "https://sketchfab.com/3d-models/sony-playstation-2-b53f858aa1584229a7f906239fc158a2", license: "CC BY 4.0", changed: "parts removed" },
+  { what: "Light bulb", by: "AleixoAlonso", url: "https://sketchfab.com/3d-models/incandescent-light-bulb-217c6b059c584243893b36ab76472ddd", license: "CC BY 4.0", changed: "new glass" },
+  { what: "Can label photo", by: "Open Food Facts", url: "https://world.openfoodfacts.org/product/90162602", license: "CC BY-SA 3.0", changed: "flattened and redrawn" },
+  { what: "Arduino photo", by: "Arduino", url: "https://github.com/arduino/docs-content", license: "CC BY-SA 4.0", changed: "used on a 3D board" },
+];
+const LICENSE_URL = {
+  "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
+  "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
+};
+
+function DeskCredits() {
+  const link = { color: "#000080", textDecoration: "underline" };
+  return (
+    <div data-testid="desk-credits" style={{ marginBottom: 10 }}>
+      <div style={{ fontWeight: "bold", fontSize: 17, color: "#000" }}>Desk Credits</div>
+      {DESK_CREDITS.map(({ what, by, url, license, changed }) => (
+        <div key={what} style={{ color: "#000" }}>
+          - {what}: <a href={url} target="_blank" rel="noopener noreferrer" style={link}>{by}</a>,{" "}
+          <a href={LICENSE_URL[license]} target="_blank" rel="noopener noreferrer" style={link}>{license}</a> ({changed})
+        </div>
+      ))}
+      <div style={{ color: "#000" }}>- Also free to use: Poly Haven, ambientCG, MakeHuman, Freesound and VSCO 2 CE (all CC0)</div>
+    </div>
+  );
+}
+
 function UpdateLogMenuBar() {
   const [open, setOpen] = useState(null);
   return (
@@ -1192,6 +1222,7 @@ function UpdateLogBody() {
             </div>
           );
         })}
+        <DeskCredits />
       </div>
     </div>
   );

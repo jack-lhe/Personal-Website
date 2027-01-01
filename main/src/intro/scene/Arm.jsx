@@ -2,45 +2,23 @@ import React, { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { T } from "../timeline.js";
+import { createCatchers } from "./shadowCatchers.js";
 
 const CATCHERS = ["room", "keyboard", "spacebar", "computer", "mouse"]; // what the arm's shadow can fall on
 const SHADE = { day: 0.62, night: 0.4 };
 const LOST = { day: 0, night: 0.75 }; // how much of that shadow goes with the desk lamp; by day the sun makes it
 
-// The room is never lit here, so its models come without surface directions; shadows need them.
-function withNormals(source) {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setIndex(source.index);
-  geometry.setAttribute("position", source.attributes.position);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-// The light baked into the room does not know about the arm, so the same
-// surfaces are drawn once more with nothing on them but its shadow.
 function useShadowCatchers(parts, time) {
   const catchers = useMemo(() => {
     const material = new THREE.ShadowMaterial({
       color: 0x1a0a04, opacity: SHADE[time], depthWrite: false, toneMapped: false,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
-    const meshes = CATCHERS.flatMap((name) => {
-      const found = [];
-      parts[name].traverse((o) => {
-        if (!o.isMesh) return;
-        const copy = new THREE.Mesh(withNormals(o.geometry), material);
-        o.updateWorldMatrix(true, false);
-        copy.applyMatrix4(o.matrixWorld);
-        copy.receiveShadow = true;
-        found.push(copy);
-      });
-      return found;
-    });
-    return { material, meshes };
+    return { material, ...createCatchers(parts, CATCHERS, material) };
   }, [parts, time]);
   useEffect(() => () => {
     catchers.material.dispose();
-    catchers.meshes.forEach((m) => m.geometry.dispose());
+    catchers.dispose();
   }, [catchers]);
   return catchers;
 }
@@ -64,7 +42,7 @@ export default function Arm({ arm, parts, lamp, day, getElapsed }) {
       arm.dim(lamp.off.value);
       catchers.material.opacity = SHADE[time] * (1 - LOST[time] * lamp.off.value);
     }
-    if (here) arm.pose(ms);
+    if (here) { arm.pose(ms); catchers.follow(); }
     else if (warming) arm.pose(T.press);
   });
 
