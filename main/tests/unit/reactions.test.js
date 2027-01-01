@@ -153,3 +153,7 @@ test("the cat purrs and the racing poster revs", () => {
   expect(REACTIONS.cat.sound).toBe("purr");
   expect(REACTIONS.gt4Poster.sound).toBe("engine");
 });
+
+test("only the lamp switches the light", () => {
+  expect(Object.keys(REACTIONS).filter((name) => REACTIONS[name].switches)).toEqual(["lamp"]);
+});

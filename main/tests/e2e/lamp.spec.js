@@ -78,8 +78,8 @@ function likeness(a, b) {
   return sum((x, y) => x * y) / Math.sqrt(sum((x) => x * x) * sum((_, y) => y * y));
 }
 
-for (const [time, hour] of [["day", 14], ["night", 22]]) for (const [name, spot] of [["desk lamp", LAMP], ["Arduino", [419, 597]]]) {
-  test(`by ${time} a click on the ${name} dims the real room and a second click restores it`, async ({ page }) => {
+for (const [time, hour] of [["day", 14], ["night", 22]]) {
+  test(`by ${time} a click on the desk lamp dims the real room and a second click restores it`, async ({ page }) => {
     test.skip(!existsSync(`public/assets/desk/models/${time}off_wall.webp`), "the pictures are not in the repository");
     test.setTimeout(180000);
     await page.clock.install({ time: new Date(2027, 0, 1, hour, 0) });
@@ -89,16 +89,27 @@ for (const [time, hour] of [["day", 14], ["night", 22]]) for (const [name, spot]
     await page.mouse.move(...EMPTY_DESK);
     await page.waitForTimeout(2500); // the scene has faded in
     const lit = await blocks(page);
-    await page.mouse.click(...spot);
+    await page.mouse.click(...LAMP);
     await page.mouse.move(...EMPTY_DESK);
     await expect.poll(async () => mean(await blocks(page)), { timeout: 60000 }).toBeLessThan(mean(lit) * 0.95);
     await page.waitForTimeout(1500); // the fade is over
     const dim = await blocks(page);
     expect(mean(dim)).toBeGreaterThan(mean(lit) * 0.2);
     expect(likeness(lit, dim)).toBeGreaterThan(time === "day" ? 0.9 : 0.6);
-    await page.mouse.click(...spot);
+    await page.mouse.click(...LAMP);
     await page.mouse.move(...EMPTY_DESK);
     await page.waitForTimeout(2500);
     expect(likeness(lit, await blocks(page))).toBeGreaterThan(0.99);
   });
 }
+
+test("a click on the Arduino moves it and leaves the light alone", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("press any key to start")).toBeVisible({ timeout: 30000 });
+  const asked = [];
+  page.on("request", (r) => { if (/off_\w+\.webp/.test(r.url())) asked.push(r.url()); });
+  await page.mouse.click(419, 597);
+  await expect(page.locator("canvas")).toHaveCSS("cursor", /pointer/); // it was the Arduino, not the bare desk
+  await page.waitForTimeout(1500);
+  expect(asked).toEqual([]);
+});
