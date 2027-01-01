@@ -241,7 +241,11 @@ test("the desktop draws itself piece by piece, as Windows 95 did, and nothing is
   expect(steps.length).toBeGreaterThan(3);
   expect(after.find((s) => s.windows > 0).windows).toBe(1); // the windows open one after another
   expect(after.every((s) => s.tasks === s.windows)).toBe(true); // a window and its taskbar button come together
-  expect(new Set(after.map((s) => s.icons)).size).toBeGreaterThan(4); // the icons come one by one
+  // The icons come one by one. A busy computer may skip frames, so read the times they are given.
+  const times = await page.evaluate(() => [...document.querySelectorAll("[data-part=icons] > *")].map((el) => parseFloat(getComputedStyle(el).getPropertyValue("--after")) || 0));
+  expect(new Set(times).size).toBe(times.length);
+  expect(times.length).toBeGreaterThan(4);
+  expect(after.every((s, i) => i === 0 || s.icons >= after[i - 1].icons)).toBe(true);
   expect(after[0].busy).toBe(true); // the hourglass stays until all is there
   await expect(page.locator("body")).not.toHaveClass(/app-launching/);
 });

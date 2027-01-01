@@ -9,6 +9,7 @@ const easeOut = (t) => 1 - (1 - t) ** 3;
 
 const PICTURE_AT = T.bootStart + 150; // the power light is on before the tube can show anything
 const WARM = 600;
+export const FAINT = 0.12; // how much of the room still shows in the glass of a lit screen
 const LEVEL = { splash: 0.8 }; // its clouds are close to white: at full level they would lose their color
 
 // The small green light on the case.
@@ -19,9 +20,9 @@ export const powerAt = (ms) => span(ms, T.bootStart, 60);
 // width, height: how much of the glass the picture covers. gain: its brightness.
 // bare: 1 while there is no picture and the gray of the glass shows.
 // haze: light where the picture is black. soft: 1 is out of focus.
-// mirror: how much of the room shows in the glass. A lit screen drowns it, and it stays gone.
+// mirror: how much of the room shows in the glass. A lit screen leaves a faint trace.
 export function tubeAt(ms, still = false) {
-  if (still) return { width: 1, height: 1, gain: 1, haze: 0, soft: 0, bare: 0, even: ms >= T.done ? 1 : 0, mirror: ms < T.bootStart ? 1 : 0 };
+  if (still) return { width: 1, height: 1, gain: 1, haze: 0, soft: 0, bare: 0, even: ms >= T.done ? 1 : 0, mirror: ms < T.bootStart ? 1 : FAINT };
   if (ms < PICTURE_AT) return { width: 1, height: 1, gain: 0, haze: 0, soft: 1, bare: 1, even: 0, mirror: 1 };
   const warm = smooth(span(ms, PICTURE_AT, WARM));
   const size = 0.965 + 0.035 * easeOut(span(ms, PICTURE_AT, WARM));
@@ -37,7 +38,7 @@ export function tubeAt(ms, still = false) {
     soft: 1 - smooth(span(ms, PICTURE_AT, WARM)),
     bare: mode === "blank" ? 1 : 0,
     even,
-    mirror: 1 - warm,
+    mirror: FAINT + (1 - FAINT) * (1 - warm),
   };
 }
 

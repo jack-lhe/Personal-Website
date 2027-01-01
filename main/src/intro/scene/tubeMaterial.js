@@ -32,29 +32,24 @@ uniform float roll;
 uniform float density; // drawn pixels for each pixel of the display
 uniform vec3 bare;
 uniform float even; // 1: a plain picture, as the web page will draw it      // gray of the glass while it shows no picture
-uniform float mirroring; // 1 while the screen is off, 0 once it is lit
-uniform sampler2D mirror; // the room behind the visitor: 150 by 80 degrees of it
+uniform float mirroring; // 1 while the screen is off, a trace once it is lit
+uniform sampler2D mirror; // the whole room around the visitor, its window in the middle
 uniform vec3 glassAt;
 varying vec2 vUv;
 varying vec3 vAt;
 varying vec2 vWindow; // place in the window, -0.5 to 0.5
 
-// What the curved glass mirrors at this point. The glass bulges like a piece of a ball,
-// so the room looks small and bends, and it slides when the camera moves.
+// What the curved glass mirrors at this point. The ball it is part of is taken smaller than
+// the real one: a whole room then fits in the glass, bent, as in photos of such screens.
 vec3 mirrored() {
-  vec3 normal = normalize(vec3((vAt.xy - glassAt.xy) / CURVE_RADIUS, 1.0));
+  vec2 off = (vAt.xy - glassAt.xy) / CURVE_RADIUS;
   vec3 look = normalize(vAt - cameraPosition);
-  vec3 away = reflect(look, normal);
-  vec2 angle = vec2(atan(away.x, away.z), asin(clamp(away.y, -1.0, 1.0)));
-  vec2 at = 0.5 + (angle * 2.2 - vec2(0.30, 0.10)) / vec2(2.618, 1.396);
-  // Past the edge of the room's picture there is nothing to show: let it go dark.
-  vec2 past = max(abs(at - 0.5) - 0.44, 0.0);
-  float beyond = past.x + past.y;
-  vec3 c = texture2D(mirror, clamp(vec2(at.x, 1.0 - at.y), 0.001, 0.999)).rgb * exp(-beyond * 9.0);
-  float grazing = 1.0 - max(dot(-look, normal), 0.0);
-  c = c * c * 6.0;
-  c *= smoothstep(-0.25, 0.9, dot(c, vec3(0.33)));
-  return c * (0.045 + 0.955 * pow(grazing, 5.0));
+  vec3 away = reflect(look, normalize(vec3(off * 6.0, 1.0)));
+  vec2 at = vec2(atan(away.x, away.z), asin(clamp(away.y, -1.0, 1.0)));
+  at = 0.5 + (at - vec2(0.52, 0.02)) / vec2(6.28319, -3.14159); // the window is behind the visitor, to the right
+  vec3 c = texture2D(mirror, at).rgb;
+  float grazing = 1.0 - max(dot(-look, normalize(vec3(off, 1.0))), 0.0);
+  return c * c * c * 40.0 * (0.045 + 0.955 * pow(grazing, 5.0)); // stored as a cube root: windows are far brighter than walls
 }
 
 vec3 picture(vec2 p) {
@@ -114,7 +109,7 @@ void main() {
   // Switched-off glass is gray, not black, and mirrors the room behind the visitor.
   vec2 rim = smoothstep(vec2(0.5), vec2(0.452, 0.436), abs(c)); // the reflection fades out toward the bezel, over about 15 pixels
   float shine = min(1.0, dot(lit, vec3(0.3, 0.6, 0.1)));
-  if (mirroring > 0.0) lit += mirrored() * 0.75 * mirroring * rim.x * rim.y;
+  if (close < 1.0) lit += mirrored() * 0.75 * mirroring * (1.0 - close) * rim.x * rim.y;
 
   // Added to the dark glass underneath, whose own baked reflections are coarse and must be
   // gone by the time the picture fills the view.
