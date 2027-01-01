@@ -17,7 +17,7 @@ test("the page is silent until a key is pressed, and lets go of the speakers aft
   await watchAudio(page);
   await page.goto("/");
   await phase(page, "idle");
-  expect(await states(page)).toEqual([]);
+  expect(await states(page)).toEqual(["suspended"]); // opened while the desk loaded, so the key press has no pause
   await page.keyboard.press("Space");
   await phase(page, "boot");
   expect(await states(page)).toEqual(["running"]);

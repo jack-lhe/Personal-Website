@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { addLampSwitch, createLampSwitch } from "./lampSwitch.js";
 import { SHEETS, PARTS } from "./parts.js";
+import { unpack } from "./unpack.js";
 
 const BASE = "/assets/desk/models/";
 
@@ -16,7 +17,7 @@ export async function get(file, signal) {
 export async function loadTexture(file, signal, color = true) {
   const blob = await (await get(file, signal)).blob();
   // Decoded off the main thread, already turned the way glTF expects.
-  const image = await createImageBitmap(blob, { colorSpaceConversion: "none" });
+  const image = await unpack(blob, { colorSpaceConversion: "none" });
   const texture = new THREE.Texture(image);
   texture.flipY = false;
   if (color) texture.colorSpace = THREE.SRGBColorSpace;

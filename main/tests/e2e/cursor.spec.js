@@ -95,6 +95,16 @@ test("a press that ends outside the window does not leave the ring small", async
   await page.mouse.up();
 });
 
+test("only the main button presses the mark: a menu can swallow the end of a right click", async ({ page }) => {
+  await page.goto("/");
+  await idle(page);
+  await page.mouse.move(...EMPTY_DESK);
+  await expect(ring(page)).toHaveAttribute("data-state", "open");
+  await page.mouse.down({ button: "right" });
+  await expect(ring(page)).not.toHaveClass(/--down/);
+  await page.mouse.up({ button: "right" });
+});
+
 test("a finger on a touch screen has no cursor", async ({ page }) => {
   await page.goto("/");
   await idle(page);

@@ -9,6 +9,7 @@ export function useSound(sceneReady) {
 
   useEffect(() => {
     sound.current = createSound({ day: isDaytime(new Date()) });
+    sound.current.open(); // takes the browser a moment, so not at the key press
     return () => sound.current.stop(); // does nothing when the intro ended by itself
   }, []);
   useEffect(() => { if (sceneReady) sound.current.load(); }, [sceneReady]);

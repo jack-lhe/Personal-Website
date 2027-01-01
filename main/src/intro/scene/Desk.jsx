@@ -13,6 +13,7 @@ import { timelineAt } from "../timeline.js";
 import { screenAt } from "../win95.js";
 import { powerAt, screenLight, tubeAt } from "../tube.js";
 import { createPowerLight } from "./powerLight.js";
+import { createUpload } from "./uploadInParts.js";
 
 const COMPUTER = ["computer", "keyboard", "spacebar", "screen"]; // clicking any of these starts the intro
 const TOUCHED = Object.keys(REACTIONS);
@@ -60,6 +61,7 @@ function useGlow(parts) {
 
 export default function Desk({ parts, lamp, art, day, getElapsed, started, still, onStart, onTouch }) {
   const gl = useThree((s) => s.gl);
+  const upload = useMemo(() => createUpload(gl), [gl]);
   const lit = useLitScreen(parts.screen, art, day);
   useGlow(parts);
   const power = useMemo(createPowerLight, []);
@@ -67,7 +69,7 @@ export default function Desk({ parts, lamp, art, day, getElapsed, started, still
   const keyUp = useMemo(() => parts.spacebar.position.y, [parts]);
 
   useFrame(({ gl }, delta) => {
-    lamp.step(delta, (texture) => gl.initTexture(texture));
+    lamp.step(delta, upload);
     const ms = getElapsed();
     const now = timelineAt(ms);
     const shown = screenAt(ms, still);

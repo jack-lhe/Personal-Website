@@ -32,6 +32,20 @@ test("the light stays as it is until every dark picture is on the graphics card"
   expect(run(lamp, 60).at(-1)).toBe(1);
 });
 
+test("a large picture goes over in parts, and no surface uses it before it is complete", async () => {
+  const lamp = createLampSwitch(["room"], async () => texture());
+  lamp.toggle();
+  await settle();
+  const answers = [false, false, true];
+  const upload = vi.fn(() => answers.shift());
+  lamp.step(1 / 60, upload); lamp.step(1 / 60, upload);
+  expect(lamp.maps.room.value).toBe(null);
+  expect(lamp.off.value).toBe(0);
+  lamp.step(1 / 60, upload);
+  expect(lamp.maps.room.value).not.toBe(null);
+  expect(upload).toHaveBeenCalledTimes(3);
+});
+
 test("the dark pictures are downloaded once, and only when somebody comes near the switch", async () => {
   const load = vi.fn(async () => texture());
   const lamp = createLampSwitch(["room", "props"], load);

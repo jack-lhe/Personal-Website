@@ -44,7 +44,7 @@ export default function Cursor({ playing, still }) {
       timer = setTimeout(show, REST_AFTER + 20);
       wake();
     };
-    const onDown = (e) => { if (e.pointerType === "mouse") box.current.classList.add("intro-cursor--down"); };
+    const onDown = (e) => { if (e.pointerType === "mouse" && e.button === 0) box.current.classList.add("intro-cursor--down"); };
     const onUp = () => box.current.classList.remove("intro-cursor--down");
     const onLeave = () => { inside = false; cursor.leave(); onUp(); show(); };
 

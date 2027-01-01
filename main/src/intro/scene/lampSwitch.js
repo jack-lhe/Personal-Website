@@ -13,7 +13,7 @@ export function createLampSwitch(sheets, load) {
     asked ??= Promise.allSettled(sheets.map(load)).then((results) => {
       const good = results.filter((r) => r.value).map((r) => r.value);
       if (closed || good.length < sheets.length) { good.forEach(release); return; }
-      results.forEach((r, i) => { maps[sheets[i]].value = r.value; textures.push(r.value); waiting.push(r.value); });
+      results.forEach((r, i) => { textures.push(r.value); waiting.push([sheets[i], r.value]); });
       ready = true;
     });
   };
@@ -24,7 +24,11 @@ export function createLampSwitch(sheets, load) {
     prepare,
     toggle() { prepare(); goal = 1 - goal; },
     step(seconds, upload) {
-      if (waiting.length) { upload(waiting.shift()); return; }
+      if (waiting.length) { // a surface gets its picture once it is complete on the graphics card
+        const [sheet, texture] = waiting[0];
+        if (upload(texture) !== false) { maps[sheet].value = texture; waiting.shift(); }
+        return;
+      }
       if (!ready || off.value === goal) return;
       off.value += (goal - off.value) * (1 - Math.exp(-FADE * Math.min(seconds, 0.05)));
       if (Math.abs(goal - off.value) < 0.004) off.value = goal;

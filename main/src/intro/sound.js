@@ -164,6 +164,7 @@ function smallRoom(ctx) {
 export function createSound({ day }) {
   const buffers = {}; // by file name
   let ctx = null;
+  let awake = false; // the visitor has pressed or clicked
   let bus = {};
   let pending = [];
   let muted = getMuted();
@@ -199,18 +200,16 @@ export function createSound({ day }) {
   }
 
   function onVisibility() {
-    if (!ctx || ctx.state === "closed") return;
+    if (!awake || ctx.state === "closed") return;
     quiet(document.hidden ? ctx.suspend() : ctx.resume());
   }
 
-  // Opens the speakers. Browsers allow it only once the visitor has pressed or clicked.
-  function wake() {
-    if (ctx) {
-      if (!document.hidden) quiet(ctx.resume());
-      return;
-    }
+  // Prepares the speakers, asleep. This is slow, so it is done while the desk loads.
+  function open() {
+    if (ctx || leaving) return;
     try {
       ctx = new window.AudioContext();
+      quiet(ctx.suspend());
       const master = ctx.createGain();
       master.gain.value = muted ? 0 : 1;
       const limit = ctx.createDynamicsCompressor(); // only catches moments when everything meets
@@ -228,11 +227,18 @@ export function createSound({ day }) {
       bus.near.connect(echo); // the music has a hall of its own, and the room tone is a room
       bus.machine.connect(echo);
       echo.connect(master);
-      quiet(ctx.resume());
       document.addEventListener("visibilitychange", onVisibility);
     } catch (e) {
       ctx = null;
     }
+  }
+
+  // Browsers allow sound only once the visitor has pressed or clicked.
+  function wake() {
+    open();
+    if (!ctx) return;
+    awake = true;
+    if (!document.hidden) quiet(ctx.resume());
   }
 
   // Must be called from the visitor's own key press or click.
@@ -244,7 +250,7 @@ export function createSound({ day }) {
   }
 
   function enterRoom() {
-    if (ctx && !leaving) play({ name: "room", at: 0 }, 0);
+    if (awake && !leaving) play({ name: "room", at: 0 }, 0);
   }
 
   // Something on the desk was touched. Never starts the intro or its music.
@@ -252,7 +258,7 @@ export function createSound({ day }) {
     const sound = TOUCHES[material];
     const now = performance.now();
     if (!sound || muted || leaving || now - lastTouch < TOUCH_GAP || now < busyUntil[material]) return;
-    if (!ctx && globalThis.navigator?.userActivation?.hasBeenActive === false) return; // only passing over
+    if (!awake && globalThis.navigator?.userActivation?.hasBeenActive === false) return; // only passing over
     lastTouch = now;
     wake();
     if (!ctx) return;
@@ -324,7 +330,7 @@ export function createSound({ day }) {
   }
 
   function update(ms) {
-    if (!ctx || leaving) return;
+    if (!awake || leaving) return;
     pending = pending.filter((cue) => cue.at - LOOK_AHEAD > ms || !play(cue, ms));
     // Closer to the machine, louder; once inside the screen, it steps back for the music.
     const inside = Math.min(1, Math.max(0, (ms - T.loginStart) / 1800));
@@ -333,13 +339,16 @@ export function createSound({ day }) {
 
   function close(after) {
     leaving = true;
-    setTimeout(() => {
+    const letGo = () => {
       document.removeEventListener("visibilitychange", onVisibility);
       if (ctx.state !== "closed") quiet(ctx.close());
-    }, after);
+    };
+    if (awake) setTimeout(letGo, after);
+    else letGo(); // nothing was ever heard
   }
 
   return {
+    open,
     load,
     start,
     touch,

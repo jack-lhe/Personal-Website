@@ -229,6 +229,35 @@ test("mute is silent and is remembered", async () => {
   setMuted(false);
   expect(getMuted()).toBe(false);
 });
+test("made ready while the desk loads, it stays asleep until the visitor acts", async () => {
+  const log = fakeAudio();
+  const sound = createSound({ day: true });
+  sound.open();
+  await sound.load();
+  expect(log.contexts).toHaveLength(1);
+  expect(log.contexts[0].state).toBe("suspended");
+  sound.update(50);
+  expect(log.played).toHaveLength(0);
+  sound.start(0);
+  expect(log.contexts).toHaveLength(1); // nothing heavy is left to do at the key press
+  expect(log.contexts[0].state).toBe("running");
+});
+test("coming back to the tab does not wake a page nobody has touched", () => {
+  const log = fakeAudio();
+  let back;
+  vi.stubGlobal("document", { hidden: false, addEventListener(name, fn) { back = fn; }, removeEventListener() {} });
+  const sound = createSound({ day: true });
+  sound.open();
+  back?.();
+  expect(log.contexts[0].state).toBe("suspended");
+});
+test("leaving without a touch lets go of the speakers at once", async () => {
+  const log = fakeAudio();
+  const sound = createSound({ day: true });
+  sound.open();
+  sound.stop();
+  expect(log.contexts[0].state).toBe("closed");
+});
 test("leaving fades out and then lets go of the speakers", async () => {
   vi.useFakeTimers();
   const log = fakeAudio();
@@ -363,8 +392,12 @@ describe("touching the things on the desk", () => {
     vi.stubGlobal("navigator", { userActivation: { hasBeenActive: false } });
     sound.touch("can");
     expect(log.contexts).toHaveLength(0);
+    sound.open();
+    sound.touch("can");
+    expect(log.contexts[0].state).toBe("suspended");
     vi.stubGlobal("navigator", { userActivation: { hasBeenActive: true } });
     sound.touch("can");
     expect(log.contexts).toHaveLength(1);
+    expect(log.contexts[0].state).toBe("running");
   });
 });
