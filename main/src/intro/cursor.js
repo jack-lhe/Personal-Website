@@ -3,11 +3,10 @@
 // little behind, and closes in on whatever can be clicked.
 const PULL = 22; // per second: how eagerly the ring follows
 const THERE = 0.2; // px
-export const LEASH = 8; // px: the ring never falls so far behind that the point touches its line
-const SOFT = 16; // px: how gradually it gets there
+export const LEASH = 4; // px: the ring never falls so far behind that the point touches its line
+const SOFT = 12; // px: how gradually it gets there
 // The mark opens and closes like a spring, so it can be interrupted at any moment.
 const KICK = 7.5, SPRING = 18, DAMPING = 0.45;
-export const REST_AFTER = 1600; // ms: while the film plays, a mouse that lies still disappears
 
 // Things in the picture have no element of their own, so the canvas tells which one is under the mouse.
 export const setHot = (canvas, name) => {
@@ -22,11 +21,11 @@ export const hotThing = (target) => {
 };
 
 export function createCursor({ still = false } = {}) {
-  let x = 0, y = 0, toX = 0, toY = 0, seen = false, movedAt = 0;
+  let x = 0, y = 0, toX = 0, toY = 0, seen = false;
   let size = 1, growth = 0, held = null;
   return {
-    move(px, py, now = 0) {
-      toX = px; toY = py; movedAt = now;
+    move(px, py) {
+      toX = px; toY = py;
       if (!seen || still) { x = px; y = py; }
       seen = true;
     },
@@ -54,6 +53,5 @@ export function createCursor({ still = false } = {}) {
       return { x: toX + (x - toX) * near, y: toY + (y - toY) * near, size, seen };
     },
     moving: () => x !== toX || y !== toY || size !== 1 || growth !== 0,
-    resting: (now) => now - movedAt >= REST_AFTER,
   };
 }

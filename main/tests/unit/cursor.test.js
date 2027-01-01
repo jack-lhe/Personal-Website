@@ -1,4 +1,4 @@
-import { LEASH, REST_AFTER, createCursor } from "../../src/intro/cursor.js";
+import { LEASH, createCursor } from "../../src/intro/cursor.js";
 
 const run = (c, seconds, fps) => { for (let i = 0; i < Math.round(seconds * fps); i += 1) c.step(1 / fps); return c.at(); };
 
@@ -39,8 +39,8 @@ test("however fast the hand is, the point stays inside the ring", () => {
 test("a faster hand leaves the ring further behind, so the trail never feels like a fixed offset", () => {
   const lag = (speed) => { const c = createCursor(); let x = 0; c.move(0, 0); for (let i = 0; i < 90; i += 1) { x += speed / 60; c.move(x, 0); c.step(1 / 60); } return x - c.at().x; };
   const [slow, normal, fast] = [150, 500, 1500].map(lag);
-  expect(normal - slow).toBeGreaterThan(1.5);
-  expect(fast - normal).toBeGreaterThan(1.5);
+  expect(normal - slow).toBeGreaterThan(0.8);
+  expect(fast - normal).toBeGreaterThan(0.8);
 });
 
 test("when the hand turns around, the ring swings over and does not flip", () => {
@@ -56,7 +56,7 @@ test("the point never touches the line of the ring", () => {
   const c = createCursor();
   let x = 0;
   c.move(0, 0);
-  for (let i = 0; i < 60; i += 1) { x += 50; c.move(x, 0); c.step(1 / 60); expect(x - c.at().x).toBeLessThan(8.4); } // 14 inside the line, less 5.6 for the point
+  for (let i = 0; i < 60; i += 1) { x += 50; c.move(x, 0); c.step(1 / 60); expect(x - c.at().x).toBeLessThan(4.5); } // 7.3 inside the line, less 2.8 for the point
 });
 
 test("the mark opens when it locks on, closes again, and then rests", () => {
@@ -118,13 +118,4 @@ test("without motion the ring is always exactly on the pointer", () => {
   c.move(0, 0); c.move(100, 50);
   expect(c.at()).toMatchObject({ x: 100, y: 50 });
   expect(c.moving()).toBe(false);
-});
-
-test("while the film plays a mouse that lies still disappears, and comes back when it moves", () => {
-  const c = createCursor();
-  c.move(10, 10, 1000);
-  expect(c.resting(1000 + REST_AFTER - 1)).toBe(false);
-  expect(c.resting(1000 + REST_AFTER)).toBe(true);
-  c.move(11, 10, 9000);
-  expect(c.resting(9001)).toBe(false);
 });

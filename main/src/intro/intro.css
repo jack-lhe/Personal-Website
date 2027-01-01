@@ -5,8 +5,8 @@
 }
 
 .intro { position: fixed; inset: 0; z-index: 2147483000; background: #000; overflow: hidden; user-select: none;
-  --dot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Ccircle cx='14' cy='14' r='4.6' fill='%23fff3df' stroke='%23140a04' stroke-opacity='.9' stroke-width='2'/%3E%3C/svg%3E") 14 14, auto;
-  --dot-hot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Ccircle cx='14' cy='14' r='4.6' fill='%23ffb347' stroke='%23140a04' stroke-opacity='.9' stroke-width='2'/%3E%3C/svg%3E") 14 14, pointer;
+  --dot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='2.3' fill='%23fff3df' stroke='%23140a04' stroke-opacity='.9' stroke-width='1.1'/%3E%3C/svg%3E") 8 8, auto;
+  --dot-hot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='2.3' fill='%23ffb347' stroke='%23140a04' stroke-opacity='.9' stroke-width='1.1'/%3E%3C/svg%3E") 8 8, pointer;
   cursor: var(--dot) !important; }
 /* !important, because the desktop that mounts under the sign-in sets its own arrow for everything. */
 .intro * { cursor: inherit !important; }
@@ -63,13 +63,18 @@
 /* The ring around the cursor (Cursor.jsx). Over what can be clicked it locks on like a camera: a square of four corners. */
 .intro-cursor { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; pointer-events: none; will-change: transform; transition: opacity .25s ease-out; }
 .intro-cursor svg { display: block; overflow: visible; transition: transform .16s ease-out; }
-.intro-cursor rect { fill: none; rx: 15px; stroke: #fff3df; stroke-width: 1.9; stroke-linecap: round; stroke-dasharray: 25 0; stroke-dashoffset: -17.95; opacity: .92; vector-effect: non-scaling-stroke;
+.intro-cursor rect { fill: none; rx: 8px; stroke: #fff3df; stroke-width: 1.2; stroke-linecap: round; stroke-dasharray: 25 0; stroke-dashoffset: -17.4; opacity: .92; vector-effect: non-scaling-stroke;
   transition: rx .22s cubic-bezier(.3, .7, .2, 1), stroke-dasharray .22s cubic-bezier(.3, .7, .2, 1), stroke .18s, stroke-width .18s, opacity .18s; }
-.intro-cursor .intro-cursor-shade { stroke: #140a04; stroke-width: 4.8; opacity: .6; }
+.intro-cursor .intro-cursor-shade { stroke: #140a04; stroke-width: 2.8; opacity: .6; }
 .intro-cursor[data-state="hidden"] { opacity: 0; }
-.intro-cursor[data-state="focus"] rect { rx: 3px; stroke-dasharray: 10 15; } /* the offset puts the middle of each line on a corner */
-.intro-cursor[data-state="focus"] .intro-cursor-ring { stroke: #ffb347; stroke-width: 2.8; opacity: 1; }
-.intro-cursor[data-state="focus"] .intro-cursor-shade { stroke-width: 5.6; opacity: .82; }
+/* The film starts: a drawn point takes the place of the real cursor, and everything fades together. */
+.intro-cursor-point { fill: #fff3df; stroke: #140a04; stroke-width: 1.1; opacity: 0; }
+.intro-cursor[data-state="focus"] .intro-cursor-point { fill: #ffb347; }
+.intro--no-cursor .intro-cursor-point { opacity: 1; }
+.intro--no-cursor .intro-cursor { opacity: 0; transition: opacity .5s ease-out; }
+.intro-cursor[data-state="focus"] rect { rx: 2px; stroke-dasharray: 10 15; } /* the offset puts the middle of each line on a corner */
+.intro-cursor[data-state="focus"] .intro-cursor-ring { stroke: #ffb347; stroke-width: 1.5; opacity: 1; }
+.intro-cursor[data-state="focus"] .intro-cursor-shade { stroke-width: 3.2; opacity: .82; }
 .intro-cursor.intro-cursor--down svg { transform: scale(.8); transition-duration: .07s; }
 
 /* Reduced motion goes straight to the sign-in, so it fades in from black. */
