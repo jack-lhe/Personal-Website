@@ -103,6 +103,43 @@ for (const [time, hour] of [["day", 14], ["night", 22]]) {
   });
 }
 
+// Mean brightness of a strip of bare wall, in 9 columns.
+const FAR_LEFT = { x: 0, y: 115, width: 189, height: 70 }; // above the left shelf, up to the first poster
+const BY_LAMP = { ...WALL, x: WALL.x + 160 }; // the window is 320 px wider, half of it on the left
+async function strip(page, clip) {
+  const png = (await page.screenshot({ clip })).toString("base64");
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const { width, height } = image, draw = new OffscreenCanvas(width, height).getContext("2d");
+    draw.drawImage(image, 0, 0);
+    const px = draw.getImageData(0, 0, width, height).data, sums = Array(9).fill(0);
+    for (let i = 0; i < width * height; i += 1) sums[Math.floor((i % width) / width * 9)] += px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2];
+    return sums.map((sum) => sum / 3 / (width * height / 9));
+  }, png);
+}
+
+for (const [time, hour] of [["day", 14], ["night", 22]]) {
+  test(`by ${time} a wide window shows no edge in the light when the lamp is off`, async ({ page }) => {
+    test.skip(!existsSync(`public/assets/desk/models/${time}off_wall.webp`), "the pictures are not in the repository");
+    test.setTimeout(180000);
+    await page.setViewportSize({ width: 1600, height: 720 });
+    await page.clock.install({ time: new Date(2027, 0, 1, hour, 0) });
+    await page.clock.resume();
+    await page.goto("/");
+    await expect(page.getByText("press any key to start")).toBeVisible({ timeout: 30000 });
+    await page.mouse.move(800, 690);
+    await page.waitForTimeout(2500);
+    const lit = await strip(page, FAR_LEFT), near = mean(await strip(page, BY_LAMP));
+    await page.mouse.click(LAMP[0] + 160, LAMP[1]);
+    await page.mouse.move(800, 690);
+    await expect.poll(async () => mean(await strip(page, BY_LAMP)) / near, { timeout: 60000 }).toBeLessThan(0.85);
+    await page.waitForTimeout(1500);
+    const kept = (await strip(page, FAR_LEFT)).map((v, i) => v / lit[i]); // how much light is left in each column
+    const steps = kept.slice(1).map((v, i) => Math.abs(v - kept[i]));
+    expect(Math.max(...steps), `light left: ${kept.map((v) => v.toFixed(2)).join(" ")}`).toBeLessThan(0.025);
+  });
+}
+
 test("a click on the Arduino moves it and leaves the light alone", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("press any key to start")).toBeVisible({ timeout: 30000 });
