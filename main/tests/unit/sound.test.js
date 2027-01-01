@@ -3,6 +3,7 @@ import { T } from "../../src/intro/timeline.js";
 import { CLICKS, NAME_LENGTH, screenAt } from "../../src/intro/win95.js";
 import { KEY_TRAVEL } from "../../src/intro/scene/parts.js";
 import { keyDropAt } from "../../src/intro/scene/reactions.js";
+import { tubeAt } from "../../src/intro/tube.js";
 import { SOUNDS, TOUCHES, createSound, cuesFor, getMuted, setMuted } from "../../src/intro/sound.js";
 
 const named = (cues, name) => cues.filter((c) => c.name === name);
@@ -38,14 +39,26 @@ test("one hard drive: it is at full speed, and the handover is over, before it f
 });
 test("the fan starts with the power and takes a moment to reach its speed", () => {
   expect(only(cuesFor(0), "fan").at).toBe(only(cuesFor(0), "spin-up").at);
-  expect(SOUNDS.fan).toMatchObject({ loop: true, fade: 1.5 });
+  expect(SOUNDS.fan).toMatchObject({ loop: true, fade: 0.8 });
   expect(SOUNDS.fan.rise).toBeLessThan(1);
 });
 test("no television whine: this is a computer's screen", () => {
   expect(SOUNDS.whine).toBeUndefined();
 });
-test("the zoom is the loudest moment of the music", () => {
-  expect(SOUNDS.home.gain).toBeLessThan(SOUNDS.swell.gain);
+test("the tube thumps at the first light on the glass", () => {
+  const { at } = only(cuesFor(0), "tube");
+  const light = (ms) => tubeAt(ms).gain + tubeAt(ms).haze;
+  expect(light(at - 1)).toBe(0);
+  expect(light(at)).toBeGreaterThan(0);
+});
+test("the screen ticks each time it changes its mode, never twice the same", () => {
+  const changes = [];
+  for (let ms = T.bootStart + 1; ms < T.done; ms++) if (screenAt(ms).mode === "blank" && screenAt(ms - 1).mode !== "blank") changes.push(ms);
+  const ticks = cuesFor(0).filter((c) => /^tick\d$/.test(c.name));
+  expect(changes.length).toBeGreaterThan(1);
+  expect(ticks.map((c) => c.at)).toEqual(changes);
+  expect(new Set(ticks.map((c) => c.name)).size).toBe(ticks.length);
+  ticks.forEach((c) => expect(SOUNDS[c.name].bus).toBe("machine"));
 });
 test("typing has no pattern the ear could follow", () => {
   const keys = cuesFor(0).filter((c) => /^key\d$/.test(c.name));

@@ -2,6 +2,7 @@
 // and handed to the browser's audio clock a moment ahead, so they stay in step
 // even when drawing stutters. With no audio, or no permission, it is just silent.
 import { T, timelineAt } from "./timeline.js";
+import { tubeAt } from "./tube.js";
 import { CLICKS, screenAt } from "./win95.js";
 
 const KEY = "jh-mute-intro";
@@ -19,17 +20,19 @@ const LOOP_MARGIN = 0.15; // seconds repeated at both ends of a loop, so its joi
 export const SOUNDS = {
   room: { bus: "room", gain: 0.14, long: true, loop: true, fade: 1.2 },
   bed: { file: "bed.mp3", bus: "music", gain: 0.34, long: true },
-  swell: { file: "swell.mp3", bus: "music", gain: 0.42, long: true, peak: 2900 },
-  home: { file: "home.mp3", bus: "ending", gain: 0.37, long: true, peak: 750 },
+  swell: { file: "swell.mp3", bus: "music", gain: 0.385, long: true, peak: 2900 },
+  home: { file: "home.mp3", bus: "ending", gain: 0.475, long: true, peak: 1050 },
   "sleeve-in": { file: "sleeve-in.mp3", bus: "near", gain: 0.2, pan: 0.35 },
-  "sleeve-out": { file: "sleeve-out.mp3", bus: "near", gain: 0.13, pan: 0.4 },
+  "sleeve-out": { file: "sleeve-out.mp3", bus: "near", gain: 0.1, pan: 0.4 },
   "space-down": { file: "space-down.wav", bus: "near", gain: 0.62, pan: 0.04, lead: 2, duck: 0.5 },
   "space-up": { file: "space-up.wav", bus: "near", gain: 0.38, pan: 0.04, lead: 2 },
   relay: { file: "relay.wav", bus: "machine", gain: 0.3, lead: 2 },
   tube: { file: "tube.mp3", bus: "machine", gain: 0.5, lead: 20, duck: 0.6 },
-  fan: { file: "fan.mp3", bus: "machine", gain: 0.14, long: true, loop: true, fade: 1.5, rise: 0.55 },
+  fan: { file: "fan.mp3", bus: "machine", gain: 0.14, long: true, loop: true, fade: 0.8, rise: 0.55 },
   "spin-up": { file: "spin-up.mp3", bus: "machine", gain: 0.14 },
   drive: { file: "drive.mp3", bus: "machine", gain: 0.14, long: true, loop: true, fade: 0.3 },
+  tick1: { file: "tick1.wav", bus: "machine", gain: 0.17, lead: 2 },
+  tick2: { file: "tick2.wav", bus: "machine", gain: 0.14, lead: 2 },
   beep: { file: "beep.mp3", bus: "machine", gain: 0.2, duck: 0.6 },
   floppy: { file: "floppy.mp3", bus: "machine", gain: 0.24, lead: 10 },
   disk: { file: "disk.mp3", bus: "machine", gain: 0.17 },
@@ -47,19 +50,19 @@ const TOUCH_GAP = 90; // ms
 const TOUCH_PITCH = 0.04; // no two touches are quite the same
 // Two takes of each, heard in turn. whole: plays to its end before it can start again.
 export const TOUCHES = {
-  silicone: { gain: 0.251 },
-  plush: { gain: 0.251 },
-  felt: { gain: 0.158 },
-  fabric: { gain: 0.178 },
-  paper: { gain: 0.141 },
-  ceramic: { gain: 0.158 },
-  can: { gain: 0.2 },
-  wood: { gain: 0.224 },
-  plastic: { gain: 0.141 },
-  metal: { gain: 0.112 },
-  leaf: { gain: 0.112 },
-  purr: { gain: 0.224, whole: true },
-  engine: { gain: 0.316, whole: true },
+  silicone: { gain: 0.137 },
+  plush: { gain: 0.141 },
+  felt: { gain: 0.107 },
+  fabric: { gain: 0.114 },
+  paper: { gain: 0.1 },
+  ceramic: { gain: 0.0989 },
+  can: { gain: 0.17 },
+  wood: { gain: 0.114 },
+  plastic: { gain: 0.119 },
+  metal: { gain: 0.115 },
+  leaf: { gain: 0.132 },
+  purr: { gain: 0.148, whole: true },
+  engine: { gain: 0.157, whole: true },
 };
 const takesOf = (material) => [`touch-${material}.mp3`, `touch-${material}-2.mp3`];
 
@@ -78,6 +81,7 @@ function screenCues() {
   const cues = [];
   let last = screenAt(T.bootStart - 1);
   let letters = 0;
+  let changes = 0;
   const same = (a, b) => a.mode === b.mode && a.name === b.name && a.stars === b.stars;
   for (let ms = T.bootStart; ms < T.done; ms += STEP) {
     let now = screenAt(ms);
@@ -92,10 +96,14 @@ function screenCues() {
     }
     if (now.mode !== last.mode) {
       if (now.mode === "starting") cues.push({ name: "beep", at: ms }, { name: "floppy", at: ms + 190 });
+      if (now.mode === "blank") cues.push({ name: `tick${1 + (changes++ % 2)}`, at: ms }); // the monitor follows a new signal
       if (now.mode === "splash") cues.push({ name: "disk", at: ms + 320 });
     }
     last = now;
   }
+  let light = T.bootStart;
+  while (light < T.done && !tubeAt(light).gain && !tubeAt(light).haze) light += 1;
+  cues.push({ name: "tube", at: light });
   for (const [down, up] of Object.values(CLICKS)) cues.push({ name: "mouse-down", at: down }, { name: "mouse-up", at: up });
   cues.push({ name: "disk2", at: CLICKS.ok[1] + 60 });
   onScreen = cues;
@@ -111,7 +119,6 @@ export function cuesFor(from) {
     { name: "sleeve-out", at: T.release + 80 },
     { name: "relay", at: T.bootStart },
     { name: "spin-up", at: T.bootStart + 40 },
-    { name: "tube", at: T.bootStart + 100 },
     { name: "fan", at: T.bootStart + 40 },
     { name: "swell", at: (T.zoomStart + T.loginStart) / 2 - SOUNDS.swell.peak },
     { name: "drive", at: T.bootStart + 1250 },
