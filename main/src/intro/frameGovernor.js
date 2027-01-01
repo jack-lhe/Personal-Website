@@ -16,8 +16,26 @@ export function pixelRatioFor(tier, { width, height, device }) {
   return Math.min(device * DENSITY, Math.sqrt(most / (width * height)));
 }
 
-export function createGovernor(onTier) {
-  let tier = 0;
+// Without a graphics card the processor draws every point. The best picture would then
+// take so long that the intro crawls before the governor has stepped down.
+export function firstTier(renderer = "") {
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer) ? LAST_TIER : 0;
+}
+
+export function rendererName() {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const names = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = gl.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+    gl.getExtension("WEBGL_lose_context")?.loseContext(); // free the probe context
+    return String(name);
+  } catch (e) {
+    return "";
+  }
+}
+
+export function createGovernor(onTier, first = 0) {
+  let tier = first;
   let total = 0;
   let count = 0;
   let slow = 0;

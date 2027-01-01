@@ -6,7 +6,7 @@ import Arm from "./Arm.jsx";
 import { CAMERA, SCREEN } from "./parts.js";
 import { timelineAt } from "../timeline.js";
 import { screenView } from "../tube.js";
-import { createGovernor, pixelRatioFor } from "../frameGovernor.js";
+import { createGovernor, firstTier, pixelRatioFor, rendererName } from "../frameGovernor.js";
 import { isDaytime } from "../../dayNight.js";
 import SwitchVideo from "./SwitchVideo.jsx";
 import { loadArm } from "./loadArm.js";
@@ -109,11 +109,11 @@ function useDesk(day, onFail) {
 
 export default function DeskScene({ getElapsed, started, frozen, reducedMotion, onReady, onStart, onTouch, onFail }) {
   const day = useMemo(() => isDaytime(new Date()), []);
-  const [tier, setTier] = useState(0);
+  const [tier, setTier] = useState(() => firstTier(rendererName()));
   const view = useWindowView();
   const desk = useDesk(day, onFail);
   const [video, setVideo] = useState(null);
-  const [governor] = useState(() => createGovernor(setTier));
+  const [governor] = useState(() => createGovernor(setTier, tier));
   return (
     <>
     {!reducedMotion && <video ref={setVideo} data-testid="switch-video" src="/assets/desk/video/kart.mp4" muted loop playsInline preload="auto" hidden aria-hidden="true" />}
