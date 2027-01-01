@@ -112,7 +112,7 @@ export default function DeskScene({ getElapsed, started, frozen, reducedMotion, 
       style={{ position: "absolute", inset: 0, pointerEvents: started ? "none" : "auto" }}
     >
       <color attach="background" args={["#000"]} />
-      {desk && <Desk parts={desk.parts} lamp={desk.lamp} art={desk.art} day={day} getElapsed={getElapsed} started={started} still={reducedMotion} onStart={onStart} onTouch={onTouch} />}
+      {desk && <Desk parts={desk.parts} lamp={desk.lamp} art={desk.art} day={day} soft={tier === 0} getElapsed={getElapsed} started={started} still={reducedMotion} onStart={onStart} onTouch={onTouch} />}
       {desk && <Arm arm={desk.arm} parts={desk.parts} lamp={desk.lamp} day={day} getElapsed={getElapsed} />}
       {desk && video && <SwitchVideo part={desk.parts.switchScreen} video={video} day={day} getElapsed={getElapsed} />}
       <CameraRig getElapsed={getElapsed} reducedMotion={reducedMotion} />

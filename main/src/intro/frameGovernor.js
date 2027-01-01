@@ -1,6 +1,6 @@
 // Watches how long frames take and lowers quality one step at a time when they
 // run slow. Steps: 1 no background blur, 2 no grain or dust, 3 pixel ratio 1,
-// 4 pixel ratio 0.75. Steps 1 and 2 do nothing until those effects exist.
+// 4 pixel ratio 0.75. Step 2 does nothing until that effect exists.
 const WINDOW = 60;
 const SLOW_MS = 20;
 const PAUSE_MS = 250; // longer than this is a hidden tab, not a slow frame

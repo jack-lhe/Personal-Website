@@ -49,7 +49,7 @@ function place(matrix, { kind, axis, size }, value, box, foot, v) {
 }
 
 // One object that answers the pointer: it lights up a little and moves as its material would.
-export default function Reactive({ name, parts, lamp, active, still, onTouch }) {
+export default function Reactive({ name, parts, lamp, focus, active, still, onTouch }) {
   const gl = useThree((s) => s.gl);
   const config = REACTIONS[name];
   const group = useRef();
@@ -77,6 +77,7 @@ export default function Reactive({ name, parts, lamp, active, still, onTouch }) 
   const hover = (on) => {
     over.current = on;
     if (on && config.switches) lamp.prepare();
+    if (on) focus.look(name); else focus.leave(name);
     reaction.hover(on && !still);
     gl.domElement.style.cursor = on ? "pointer" : "";
   };

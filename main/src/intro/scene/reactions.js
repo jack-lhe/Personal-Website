@@ -18,6 +18,7 @@ export const REACTIONS = {
   hoodie: { ...slow, speed: 0.85, calm: 0.17, kind: "swing", axis: "z", size: 0.05, sound: "fabric" },
   claudePoster: { ...slow, speed: 1.6, kind: "curl", size: 0.02, sound: "paper" },
   gt4Poster: { ...slow, speed: 1.6, kind: "curl", size: 0.02, sound: "engine" },
+  pinboard: { ...slow, speed: 1.5, kind: "swing", axis: "z", size: 0.006, sound: "paper" }, // heavy: a nudge; above all it comes into focus
   frameFriends: { ...slow, speed: 1.3, kind: "swing", axis: "z", size: 0.035, sound: "wood" },
   frameSunset: { ...stiff, kind: "rock", axis: "x", size: 0.07, sound: "wood" },
   frameDinner: { ...stiff, kind: "rock", axis: "x", size: 0.07, sound: "wood" },
