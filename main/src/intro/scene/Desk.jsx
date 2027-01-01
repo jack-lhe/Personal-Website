@@ -12,7 +12,6 @@ import { timelineAt } from "../timeline.js";
 import { screenAt } from "../win95.js";
 import { powerAt, screenLight, tubeAt } from "../tube.js";
 import { createPowerLight } from "./powerLight.js";
-import { createFocus, createWallBlur } from "./wallBlur.js";
 
 const COMPUTER = ["computer", "keyboard", "spacebar", "screen"]; // clicking any of these starts the intro
 const TOUCHED = Object.keys(REACTIONS);
@@ -58,21 +57,16 @@ function useGlow(parts) {
   }, [parts]);
 }
 
-export default function Desk({ parts, lamp, art, day, soft, getElapsed, started, still, onStart, onTouch }) {
+export default function Desk({ parts, lamp, art, day, getElapsed, started, still, onStart, onTouch }) {
   const gl = useThree((s) => s.gl);
   const lit = useLitScreen(parts.screen, art, day);
   useGlow(parts);
   const power = useMemo(createPowerLight, []);
   useEffect(() => power.dispose, [power]);
-  const focus = useMemo(createFocus, []);
-  const blur = useMemo(() => createWallBlur(parts), [parts]);
-  useEffect(() => blur.dispose, [blur]);
   const keyUp = useMemo(() => parts.spacebar.position.y, [parts]);
 
   useFrame(({ gl }, delta) => {
     lamp.step(delta, (texture) => gl.initTexture(texture));
-    focus.step(delta);
-    blur.set(soft ? 1 - focus.wall() : 0);
     const ms = getElapsed();
     const now = timelineAt(ms);
     const shown = screenAt(ms, still);
@@ -85,9 +79,8 @@ export default function Desk({ parts, lamp, art, day, soft, getElapsed, started,
 
   return (
     <>
-      <primitive object={blur.mesh} />
       {SCENERY.map((name) => <primitive key={name} object={parts[name]} />)}
-      {TOUCHED.map((name) => <Reactive key={name} name={name} parts={parts} lamp={lamp} focus={focus} active={!started} still={still} onTouch={onTouch} />)}
+      {TOUCHED.map((name) => <Reactive key={name} name={name} parts={parts} lamp={lamp} active={!started} still={still} onTouch={onTouch} />)}
       <group
         onClick={(e) => { e.stopPropagation(); onStart(); }}
         onPointerOver={(e) => { e.stopPropagation(); gl.domElement.style.cursor = "pointer"; }}
