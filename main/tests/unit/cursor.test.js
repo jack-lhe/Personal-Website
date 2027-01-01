@@ -36,6 +36,22 @@ test("however fast the hand is, the point stays inside the ring", () => {
   for (let i = 1; i < 30; i += 1) { c.move(i * 60, 0); c.step(1 / 60); expect(i * 60 - c.at().x).toBeLessThanOrEqual(LEASH + 1e-6); }
 });
 
+test("a faster hand leaves the ring further behind, so the trail never feels like a fixed offset", () => {
+  const lag = (speed) => { const c = createCursor(); let x = 0; c.move(0, 0); for (let i = 0; i < 90; i += 1) { x += speed / 60; c.move(x, 0); c.step(1 / 60); } return x - c.at().x; };
+  const [slow, normal, fast] = [150, 500, 1500].map(lag);
+  expect(normal - slow).toBeGreaterThan(1.5);
+  expect(fast - normal).toBeGreaterThan(1.5);
+});
+
+test("when the hand turns around, the ring swings over and does not flip", () => {
+  const c = createCursor();
+  let x = 0, before;
+  c.move(0, 0);
+  const go = (by) => { x += by; c.move(x, 0); c.step(1 / 60); const gap = x - c.at().x, swing = before === undefined ? 0 : Math.abs(gap - before); before = gap; return swing; };
+  for (let i = 0; i < 60; i += 1) go(20);
+  for (let i = 0; i < 60; i += 1) expect(go(-20)).toBeLessThan(LEASH);
+});
+
 test("a mouse that left the window comes back where it enters, the ring does not fly across", () => {
   const c = createCursor();
   c.move(0, 0); c.leave();

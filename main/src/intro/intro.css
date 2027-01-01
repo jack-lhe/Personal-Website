@@ -5,13 +5,13 @@
 }
 
 .intro { position: fixed; inset: 0; z-index: 2147483000; background: #000; overflow: hidden; user-select: none;
-  --dot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='3.6' fill='%23fff3df' stroke='%23140a04' stroke-opacity='.75' stroke-width='1.4'/%3E%3C/svg%3E") 12 12, auto;
-  --dot-hot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='3.6' fill='%23ffc27a' stroke='%23140a04' stroke-opacity='.75' stroke-width='1.4'/%3E%3C/svg%3E") 12 12, pointer;
+  --dot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Ccircle cx='14' cy='14' r='4.6' fill='%23fff3df' stroke='%23140a04' stroke-opacity='.9' stroke-width='2'/%3E%3C/svg%3E") 14 14, auto;
+  --dot-hot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Ccircle cx='14' cy='14' r='4.6' fill='%23ffb347' stroke='%23140a04' stroke-opacity='.9' stroke-width='2'/%3E%3C/svg%3E") 14 14, pointer;
   cursor: var(--dot) !important; }
 /* !important, because the desktop that mounts under the sign-in sets its own arrow for everything. */
 .intro * { cursor: inherit !important; }
 .intro .is-hot, .intro .intro-prompt, .intro .intro-skip, .intro .intro-sound { cursor: var(--dot-hot) !important; }
-.intro.intro--no-cursor, .intro.intro--no-cursor .is-hot { cursor: none !important; }
+.intro.intro--no-cursor, .intro.intro--no-cursor * { cursor: none !important; }
 .intro--leaving { visibility: hidden; pointer-events: none; }
 
 /* The desktop after the sign-in: nothing but teal, then one piece after another (desktopDraw.js). */
@@ -63,16 +63,17 @@
 /* The ring around the cursor (Cursor.jsx). Over what can be clicked it locks on like a camera: a square of four corners. */
 .intro-cursor { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; pointer-events: none; will-change: transform; transition: opacity .25s ease-out; }
 .intro-cursor svg { display: block; overflow: visible; transition: transform .16s ease-out; }
-.intro-cursor rect { fill: none; rx: 15px; stroke: #fff3df; stroke-width: 1.5; stroke-dasharray: 25 0; stroke-dashoffset: -18; opacity: .92; vector-effect: non-scaling-stroke;
+.intro-cursor rect { fill: none; rx: 15px; stroke: #fff3df; stroke-width: 1.9; stroke-dasharray: 25 0; stroke-dashoffset: -18; opacity: .92; vector-effect: non-scaling-stroke;
   transition: rx .22s cubic-bezier(.3, .7, .2, 1), stroke-dasharray .22s cubic-bezier(.3, .7, .2, 1), stroke .18s, stroke-width .18s, opacity .18s; }
-.intro-cursor .intro-cursor-shade { stroke: #140a04; stroke-width: 4; opacity: .5; }
+.intro-cursor .intro-cursor-shade { stroke: #140a04; stroke-width: 4.8; opacity: .6; }
 .intro-cursor[data-state="hidden"] { opacity: 0; }
-.intro-cursor[data-state="focus"] svg { animation: intro-lock .38s cubic-bezier(.3, .6, .3, 1); }
-.intro-cursor[data-state="focus"] rect { rx: 3px; stroke-dasharray: 10 15; }
-.intro-cursor[data-state="focus"] .intro-cursor-ring { stroke: #ffc27a; stroke-width: 2; opacity: 1; }
-.intro-cursor[data-state="focus"] .intro-cursor-shade { stroke-width: 4.4; opacity: .62; }
+.intro-cursor[data-state="focus"] svg { animation: intro-lock .42s ease-in-out; }
+.intro-cursor[data-state="focus"] rect { rx: 3px; stroke-dasharray: 14 11; stroke-dashoffset: -18; }
+.intro-cursor[data-state="focus"] .intro-cursor-ring { stroke: #ffb347; stroke-width: 2.8; opacity: 1; }
+.intro-cursor[data-state="focus"] .intro-cursor-shade { stroke-width: 6.4; opacity: .88; }
 .intro-cursor.intro-cursor--down svg { transform: scale(.8); transition-duration: .07s; }
-@keyframes intro-lock { 0% { transform: scale(1.5); } 62% { transform: scale(.9); } 100% { transform: scale(1); } }
+/* `scale`, not `transform`: a press during the lock-on has to show as well. */
+@keyframes intro-lock { 0%, 100% { scale: 1; } 34% { scale: 1.26; } 70% { scale: .93; } }
 
 /* Reduced motion goes straight to the sign-in, so it fades in from black. */
 .intro-black--reveal { animation: intro-reveal .5s both; }

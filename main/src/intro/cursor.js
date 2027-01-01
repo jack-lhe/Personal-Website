@@ -1,9 +1,9 @@
 // The cursor of the intro. Its exact point is the browser's own cursor (intro.css), so it
 // never lags. Around it floats a ring, like the focus mark of a film camera: it follows a
 // little behind, and closes in on whatever can be clicked.
-const PULL = 16; // per second: how eagerly the ring follows
+const PULL = 22; // per second: how eagerly the ring follows
 const THERE = 0.2; // px
-export const LEASH = 9; // px: the ring never falls so far behind that the point leaves it
+export const LEASH = 12; // px: the ring never falls so far behind that the point leaves it
 export const REST_AFTER = 1600; // ms: while the film plays, a mouse that lies still disappears
 
 // Things in the picture have no element of their own, so the canvas tells when one is under the mouse.
@@ -22,12 +22,14 @@ export function createCursor({ still = false } = {}) {
       const k = 1 - Math.exp(-PULL * seconds);
       x += (toX - x) * k;
       y += (toY - y) * k;
-      const behind = Math.hypot(toX - x, toY - y);
-      if (behind < THERE) { x = toX; y = toY; }
-      else if (behind > LEASH) { x = toX + ((x - toX) * LEASH) / behind; y = toY + ((y - toY) * LEASH) / behind; }
+      if (Math.hypot(toX - x, toY - y) < THERE) { x = toX; y = toY; }
     },
     leave() { seen = false; },
-    at: () => ({ x, y, seen }),
+    // The faster the hand, the further behind, but ever less so: close to the leash it hardly grows.
+    at() {
+      const near = LEASH / (LEASH + Math.hypot(toX - x, toY - y));
+      return { x: toX + (x - toX) * near, y: toY + (y - toY) * near, seen };
+    },
     moving: () => x !== toX || y !== toY,
     resting: (now) => now - movedAt >= REST_AFTER,
   };
