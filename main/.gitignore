@@ -7,10 +7,5 @@ src/guestbook/schema.sql
 
 test-results
 
-# Personal photos for the desk frames: kept local until approved
+# Source photos for the desk frames: the site does not use them, they are part of the baked wall pictures
 public/assets/desk/photos
-
-# Baked textures that show the personal photos: kept local until approved
-public/assets/desk/models/*_wall.webp
-# Nintendo footage for the Switch screen: kept local until approved (the still picture is used without it)
-public/assets/desk/video
