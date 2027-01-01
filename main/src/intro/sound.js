@@ -9,27 +9,31 @@ const BASE = "/assets/desk/sound/";
 const LOOK_AHEAD = 250; // ms
 const STEP = 8; // ms: nothing on the screen changes twice within this
 const TOO_LATE = 150; // ms: a click this late is worse than no click
+const KEY_BOTTOM = 38; // ms from the start of the press until the key hits the bottom
+const LIMITER_DELAY = 0.006; // seconds: the browser's compressor looks this far ahead
 const LOOP_MARGIN = 0.15; // seconds repeated at both ends of a loop, so its joint is never heard
 
 // bus: what the sound belongs to. lead: ms in the file before its attack.
 // peak: ms in the file before its fullest moment. long: may join part-way. duck: the music steps back.
+// fade: seconds to full level. rise: the speed it starts from, when it winds up over that time.
 export const SOUNDS = {
   room: { bus: "room", gain: 0.14, long: true, loop: true, fade: 1.2 },
   bed: { file: "bed.mp3", bus: "music", gain: 0.34, long: true },
   swell: { file: "swell.mp3", bus: "music", gain: 0.42, long: true, peak: 2900 },
-  home: { file: "home.mp3", bus: "ending", gain: 0.42, long: true, peak: 750 },
+  home: { file: "home.mp3", bus: "ending", gain: 0.37, long: true, peak: 750 },
   "sleeve-in": { file: "sleeve-in.mp3", bus: "near", gain: 0.2, pan: 0.35 },
   "sleeve-out": { file: "sleeve-out.mp3", bus: "near", gain: 0.13, pan: 0.4 },
   "space-down": { file: "space-down.wav", bus: "near", gain: 0.62, pan: 0.04, lead: 2, duck: 0.5 },
   "space-up": { file: "space-up.wav", bus: "near", gain: 0.38, pan: 0.04, lead: 2 },
   relay: { file: "relay.wav", bus: "machine", gain: 0.3, lead: 2 },
   tube: { file: "tube.mp3", bus: "machine", gain: 0.5, lead: 20, duck: 0.6 },
-  whine: { file: "whine.mp3", bus: "machine", gain: 0.02 },
-  "spin-up": { file: "spin-up.mp3", bus: "machine", gain: 0.2 },
-  drive: { file: "drive.mp3", bus: "machine", gain: 0.2, long: true, loop: true, fade: 1.5 },
+  fan: { file: "fan.mp3", bus: "machine", gain: 0.14, long: true, loop: true, fade: 1.5, rise: 0.55 },
+  "spin-up": { file: "spin-up.mp3", bus: "machine", gain: 0.14 },
+  drive: { file: "drive.mp3", bus: "machine", gain: 0.14, long: true, loop: true, fade: 0.3 },
   beep: { file: "beep.mp3", bus: "machine", gain: 0.2, duck: 0.6 },
   floppy: { file: "floppy.mp3", bus: "machine", gain: 0.24, lead: 10 },
   disk: { file: "disk.mp3", bus: "machine", gain: 0.17 },
+  disk2: { file: "disk2.mp3", bus: "machine", gain: 0.11 },
   key1: { file: "key1.wav", bus: "near", gain: 0.24, lead: 2 },
   key2: { file: "key2.wav", bus: "near", gain: 0.24, lead: 2 },
   key3: { file: "key3.wav", bus: "near", gain: 0.24, lead: 2 },
@@ -41,19 +45,30 @@ export const SOUNDS = {
 // The things on the desk, by what they are made of. Heard when touched.
 const TOUCH_GAP = 90; // ms
 const TOUCH_PITCH = 0.04; // no two touches are quite the same
+// Two takes of each, heard in turn. whole: plays to its end before it can start again.
 export const TOUCHES = {
-  silicone: { file: "touch-silicone.mp3", gain: 0.188 },
-  plush: { file: "touch-plush.mp3", gain: 0.13 },
-  felt: { file: "touch-felt.mp3", gain: 0.094 },
-  fabric: { file: "touch-fabric.mp3", gain: 0.114 },
-  paper: { file: "touch-paper.mp3", gain: 0.176 },
-  ceramic: { file: "touch-ceramic.mp3", gain: 0.108 },
-  can: { file: "touch-can.mp3", gain: 0.164 },
-  wood: { file: "touch-wood.mp3", gain: 0.11 },
-  plastic: { file: "touch-plastic.mp3", gain: 0.182 },
-  metal: { file: "touch-metal.mp3", gain: 0.157 },
-  leaf: { file: "touch-leaf.mp3", gain: 0.076 },
+  silicone: { gain: 0.251 },
+  plush: { gain: 0.251 },
+  felt: { gain: 0.158 },
+  fabric: { gain: 0.178 },
+  paper: { gain: 0.141 },
+  ceramic: { gain: 0.158 },
+  can: { gain: 0.2 },
+  wood: { gain: 0.224 },
+  plastic: { gain: 0.141 },
+  metal: { gain: 0.112 },
+  leaf: { gain: 0.112 },
+  purr: { gain: 0.224, whole: true },
+  engine: { gain: 0.316, whole: true },
 };
+const takesOf = (material) => [`touch-${material}.mp3`, `touch-${material}-2.mp3`];
+
+// An uneven hand, the same every time: which key sound, how hard, how high.
+const TYPING = [
+  [2, 0.9, 1.01], [4, 0.8, 0.97], [1, 1.05, 1.03], [3, 0.78, 0.99], [1, 0.95, 0.96],
+  [4, 1.1, 1.04], [2, 0.84, 1], [3, 1, 0.95], [1, 0.76, 1.05], [4, 1.08, 0.98],
+  [3, 0.92, 1.02], [1, 1.02, 0.96], [2, 0.86, 1.04], [4, 0.98, 0.99], [1, 0.8, 1.01],
+];
 
 // What happens on the computer's screen, read off the screen itself. Worked out
 // once, while the sounds load, so the key press has nothing to wait for.
@@ -71,8 +86,8 @@ function screenCues() {
     now = screenAt(ms);
     const count = (now.name ?? 0) + (now.stars ?? 0);
     if (count > letters) {
-      const n = count * 7; // the same uneven touch every time, never two alike in a row
-      cues.push({ name: `key${1 + (n % 4)}`, at: ms, gain: 0.75 + ((n * 3) % 10) / 25, rate: 0.95 + (n % 9) / 80 });
+      const [key, gain, rate] = TYPING[letters % TYPING.length];
+      cues.push({ name: `key${key}`, at: ms, gain, rate });
       letters = count;
     }
     if (now.mode !== last.mode) {
@@ -82,7 +97,7 @@ function screenCues() {
     last = now;
   }
   for (const [down, up] of Object.values(CLICKS)) cues.push({ name: "mouse-down", at: down }, { name: "mouse-up", at: up });
-  cues.push({ name: "disk", at: CLICKS.ok[1] + 60, gain: 0.6, rate: 1.06 });
+  cues.push({ name: "disk2", at: CLICKS.ok[1] + 60 });
   onScreen = cues;
   return cues;
 }
@@ -91,15 +106,15 @@ function screenCues() {
 export function cuesFor(from) {
   const cues = [
     { name: "sleeve-in", at: 0 },
-    { name: "space-down", at: T.press },
+    { name: "space-down", at: T.press + KEY_BOTTOM },
     { name: "space-up", at: T.release },
     { name: "sleeve-out", at: T.release + 80 },
     { name: "relay", at: T.bootStart },
     { name: "spin-up", at: T.bootStart + 40 },
     { name: "tube", at: T.bootStart + 100 },
-    { name: "whine", at: T.bootStart + 150 },
+    { name: "fan", at: T.bootStart + 40 },
     { name: "swell", at: (T.zoomStart + T.loginStart) / 2 - SOUNDS.swell.peak },
-    { name: "drive", at: T.bootStart + 2400 },
+    { name: "drive", at: T.bootStart + 1250 },
     ...screenCues(),
     { name: "home", at: T.done - SOUNDS.home.peak },
   ].filter((c) => c.at >= from);
@@ -117,8 +132,29 @@ export function setMuted(value) {
   } catch (e) { /* storage blocked */ }
 }
 
+// The echo of a small furnished room: a third of a second, 18 dB under the sound
+// itself, different in each ear. Always the same one.
+function smallRoom(ctx) {
+  const room = ctx.createBuffer(2, Math.round(ctx.sampleRate * 0.35), ctx.sampleRate);
+  let seed = 7;
+  for (const channel of [0, 1]) {
+    const data = room.getChannelData(channel);
+    let soft = 0;
+    let power = 0;
+    for (let i = Math.round(ctx.sampleRate * 0.004); i < data.length; i += 1) {
+      seed = (seed * 48271) % 2147483647;
+      soft += ((seed / 2147483647) * 2 - 1 - soft) * 0.35; // cloth and wood take the top off
+      data[i] = soft * Math.exp((-6.9 * i) / data.length);
+      power += data[i] * data[i];
+    }
+    const level = 10 ** (-18 / 20) / Math.sqrt(power);
+    for (let i = 0; i < data.length; i += 1) data[i] *= level;
+  }
+  return room;
+}
+
 export function createSound({ day }) {
-  const buffers = {};
+  const buffers = {}; // by file name
   let ctx = null;
   let bus = {};
   let pending = [];
@@ -128,8 +164,10 @@ export function createSound({ day }) {
   let started = false;
   let inRoom = false;
   let lastTouch = -Infinity;
+  const turns = {}; // how often each material was heard
+  const busyUntil = {};
 
-  const fileOf = (name) => (SOUNDS[name] ?? TOUCHES[name]).file ?? `${name}-${day ? "day" : "night"}.mp3`;
+  const fileOf = (name) => SOUNDS[name].file ?? `${name}-${day ? "day" : "night"}.mp3`;
   const quiet = (promise) => promise?.catch?.(() => {});
   const glide = (param, value, seconds, when = ctx.currentTime) => param.setTargetAtTime(value, when, seconds);
 
@@ -141,10 +179,11 @@ export function createSound({ day }) {
       screenCues();
       let decoder;
       try { decoder = new Offline(2, 1, 44100); } catch (e) { return; }
-      await Promise.all(Object.keys({ ...SOUNDS, ...TOUCHES }).map(async (name) => {
+      const files = [...Object.keys(SOUNDS).map(fileOf), ...Object.keys(TOUCHES).flatMap(takesOf)];
+      await Promise.all(files.map(async (file) => {
         try {
-          const answer = await fetch(BASE + fileOf(name));
-          if (answer.ok) buffers[name] = await decoder.decodeAudioData(await answer.arrayBuffer());
+          const answer = await fetch(BASE + file);
+          if (answer.ok) buffers[file] = await decoder.decodeAudioData(await answer.arrayBuffer());
         } catch (e) { /* this one stays silent */ }
       }));
     })();
@@ -175,6 +214,12 @@ export function createSound({ day }) {
         bus[name].connect(master);
       }
       bus.master = master;
+      const echo = ctx.createConvolver();
+      echo.normalize = false; // its level is set where it is made
+      echo.buffer = smallRoom(ctx);
+      bus.near.connect(echo); // the music has a hall of its own, and the room tone is a room
+      bus.machine.connect(echo);
+      echo.connect(master);
       quiet(ctx.resume());
       document.addEventListener("visibilitychange", onVisibility);
     } catch (e) {
@@ -198,17 +243,21 @@ export function createSound({ day }) {
   function touch(material) {
     const sound = TOUCHES[material];
     const now = performance.now();
-    if (!sound || muted || leaving || now - lastTouch < TOUCH_GAP) return;
+    if (!sound || muted || leaving || now - lastTouch < TOUCH_GAP || now < busyUntil[material]) return;
     if (!ctx && globalThis.navigator?.userActivation?.hasBeenActive === false) return; // only passing over
     lastTouch = now;
     wake();
     if (!ctx) return;
     enterRoom();
     loading?.then(enterRoom); // in case its file is still on the way
-    if (!buffers[material]) return;
+    const turn = turns[material] ?? 0;
+    const buffer = buffers[takesOf(material)[turn % 2]];
+    if (!buffer) return;
+    turns[material] = turn + 1;
+    if (sound.whole) busyUntil[material] = now + buffer.duration * 1000;
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
-    source.buffer = buffers[material];
+    source.buffer = buffer;
     source.playbackRate.value = 1 + (Math.random() * 2 - 1) * TOUCH_PITCH;
     gain.gain.value = sound.gain;
     source.connect(gain);
@@ -218,7 +267,7 @@ export function createSound({ day }) {
 
   function play(cue, ms) {
     const sound = SOUNDS[cue.name];
-    const buffer = buffers[cue.name];
+    const buffer = buffers[fileOf(cue.name)];
     const late = ms - cue.at;
     if (!buffer) return late > TOO_LATE && !sound.long; // wait for it while it still makes sense
     if (late > TOO_LATE && !sound.long) return true;
@@ -227,7 +276,7 @@ export function createSound({ day }) {
       inRoom = true;
     }
     const now = ctx.currentTime;
-    const ideal = now - (late + (sound.lead ?? 0)) / 1000 - (ctx.outputLatency || 0);
+    const ideal = now - (late + (sound.lead ?? 0)) / 1000 - LIMITER_DELAY - (ctx.outputLatency || 0);
     const when = Math.max(now, ideal);
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
@@ -238,6 +287,10 @@ export function createSound({ day }) {
     if (sound.fade) {
       gain.gain.setValueAtTime(0, when);
       gain.gain.linearRampToValueAtTime(level, when + sound.fade);
+    }
+    if (sound.rise) {
+      source.playbackRate.setValueAtTime(sound.rise, when);
+      source.playbackRate.linearRampToValueAtTime(1, when + sound.fade);
     }
     let out = gain;
     if (sound.pan && ctx.createStereoPanner) {

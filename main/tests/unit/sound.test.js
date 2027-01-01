@@ -1,14 +1,21 @@
 import { vi } from "vitest";
 import { T } from "../../src/intro/timeline.js";
 import { CLICKS, NAME_LENGTH, screenAt } from "../../src/intro/win95.js";
+import { KEY_TRAVEL } from "../../src/intro/scene/parts.js";
+import { keyDropAt } from "../../src/intro/scene/reactions.js";
 import { SOUNDS, TOUCHES, createSound, cuesFor, getMuted, setMuted } from "../../src/intro/sound.js";
 
 const named = (cues, name) => cues.filter((c) => c.name === name);
 const only = (cues, name) => { expect(named(cues, name)).toHaveLength(1); return named(cues, name)[0]; };
 
-test("the key sounds exactly when it goes down and comes up", () => {
+const HIT = T.press + 38; // the key reaches the bottom a little after the finger starts to press
+const DELAY = 0.006 + 0.002; // the browser's limiter holds sound back 6 ms, and the file has 2 ms before its attack
+test("the key sounds when it reaches the bottom, and when it comes up", () => {
   const cues = cuesFor(0);
-  expect(only(cues, "space-down").at).toBe(T.press);
+  const { at } = only(cues, "space-down");
+  expect(at).toBe(HIT);
+  expect(keyDropAt(at) / KEY_TRAVEL).toBeGreaterThan(0.98);
+  expect(keyDropAt(at - 20) / KEY_TRAVEL).toBeLessThan(0.95);
   expect(only(cues, "space-up").at).toBe(T.release);
 });
 test("the swell is fullest halfway through the zoom, and the last chord lands on the desktop", () => {
@@ -17,11 +24,39 @@ test("the swell is fullest halfway through the zoom, and the last chord lands on
   expect(only(cues, "home").at + SOUNDS.home.peak).toBe(T.done);
 });
 test("the computer makes no sound before it has power", () => {
-  for (const name of ["relay", "tube", "whine", "spin-up", "drive", "beep", "floppy", "disk"]) {
+  for (const name of ["relay", "tube", "fan", "spin-up", "drive", "beep", "floppy", "disk", "disk2"]) {
     const cues = named(cuesFor(0), name);
     expect(cues.length).toBeGreaterThan(0);
     cues.forEach((c) => expect(c.at).toBeGreaterThanOrEqual(T.bootStart));
   }
+});
+test("one hard drive: it is at full speed, and the handover is over, before it first reads", () => {
+  const cues = cuesFor(0);
+  const drive = only(cues, "drive");
+  expect(SOUNDS.drive.gain).toBe(SOUNDS["spin-up"].gain); // cut from one recording at one level
+  expect(drive.at + SOUNDS.drive.fade * 1000).toBeLessThanOrEqual(only(cues, "disk").at + 60);
+});
+test("the fan starts with the power and takes a moment to reach its speed", () => {
+  expect(only(cuesFor(0), "fan").at).toBe(only(cuesFor(0), "spin-up").at);
+  expect(SOUNDS.fan).toMatchObject({ loop: true, fade: 1.5 });
+  expect(SOUNDS.fan.rise).toBeLessThan(1);
+});
+test("no television whine: this is a computer's screen", () => {
+  expect(SOUNDS.whine).toBeUndefined();
+});
+test("the zoom is the loudest moment of the music", () => {
+  expect(SOUNDS.home.gain).toBeLessThan(SOUNDS.swell.gain);
+});
+test("typing has no pattern the ear could follow", () => {
+  const keys = cuesFor(0).filter((c) => /^key\d$/.test(c.name));
+  const order = keys.map((c) => Number(c.name[3]));
+  const steps = order.slice(1).map((n, i) => (n - order[i] + 4) % 4);
+  expect(new Set(order).size).toBe(4);
+  expect(steps).not.toContain(0); // never the same sound twice in a row
+  steps.slice(2).forEach((s, i) => expect([steps[i], steps[i + 1]].every((x) => x === s)).toBe(false));
+  const turns = keys.slice(1).map((c, i) => Math.sign(c.rate - keys[i].rate));
+  turns.slice(2).forEach((s, i) => expect([turns[i], turns[i + 1]].every((x) => x === s)).toBe(false));
+  expect(cuesFor(0)).toEqual(cuesFor(0)); // and it is the same every time
 });
 test("one tick for every letter that appears, one click for every press of the button", () => {
   const cues = cuesFor(0);
@@ -51,11 +86,19 @@ test("cues are in order of time and every one has a sound", () => {
 function fakeAudio() {
   const log = { contexts: [], played: [] };
   const param = () => ({ value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime(v) { this.target = v; }, cancelScheduledValues() {} });
-  const node = (extra) => ({ connect: (to) => to, disconnect() {}, ...extra });
+  const node = (extra) => {
+    const n = { to: [], connect(to) { n.to.push(to); return to; }, disconnect() {}, ...extra };
+    return n;
+  };
   class AudioContext {
-    constructor() { this.state = "running"; this.currentTime = 10; this.destination = node(); log.contexts.push(this); }
+    constructor() { this.state = "running"; this.currentTime = 10; this.sampleRate = 48000; this.destination = node(); log.contexts.push(this); }
     createGain() { const n = node({ gain: param() }); log.gains = [...(log.gains ?? []), n]; return n; }
     createDynamicsCompressor() { return node({ threshold: param(), ratio: param(), attack: param(), release: param(), knee: param() }); }
+    createConvolver() { log.hall = node({ normalize: true }); return log.hall; }
+    createBuffer(channels, length, rate) {
+      const data = Array.from({ length: channels }, () => new Float32Array(length));
+      return { length, sampleRate: rate, numberOfChannels: channels, duration: length / rate, getChannelData: (c) => data[c] };
+    }
     createStereoPanner() { return node({ pan: param() }); }
     createBufferSource() { const s = node({ playbackRate: param(), start: (when, offset) => log.played.push({ buffer: s.buffer, when, offset, loop: !!s.loop }), stop() {} }); return s; }
     suspend() { this.state = "suspended"; return Promise.resolve(); }
@@ -95,7 +138,23 @@ test("each cue is played once, at its own moment on the audio clock", async () =
   for (let t = 0; t <= T.done; t += 16) { log.contexts[0].currentTime = 10 + t / 1000; sound.update(t); }
   const [press, ...more] = at(log, "space-down");
   expect(more).toEqual([]);
-  expect(press.when).toBeCloseTo(10 + T.press / 1000 - 0.002, 3); // the file has 2 ms before its attack
+  expect(press.when).toBeCloseTo(10 + HIT / 1000 - DELAY, 3);
+});
+test("keys and machine share one small room; the music has its own hall", async () => {
+  const log = fakeAudio();
+  const sound = createSound({ day: true });
+  await sound.load();
+  sound.start(0);
+  const { hall } = log;
+  expect(log.gains.filter((g) => g.to.includes(hall))).toHaveLength(2);
+  expect(hall.normalize).toBe(false);
+  expect(hall.buffer.sampleRate).toBe(48000);
+  expect(hall.buffer.duration).toBeGreaterThanOrEqual(0.3);
+  expect(hall.buffer.duration).toBeLessThanOrEqual(0.4);
+  for (const c of [0, 1]) {
+    const power = hall.buffer.getChannelData(c).reduce((sum, v) => sum + v * v, 0);
+    expect(10 * Math.log10(power)).toBeCloseTo(-18, 1);
+  }
 });
 test("sounds stay with the picture when the picture falls behind", async () => {
   const log = fakeAudio();
@@ -103,7 +162,7 @@ test("sounds stay with the picture when the picture falls behind", async () => {
   await sound.load();
   sound.start(0);
   for (let t = 0; t <= T.press; t += 16) { log.contexts[0].currentTime = 12 + t / 1000; sound.update(t); } // two seconds late
-  expect(at(log, "space-down")[0].when).toBeCloseTo(12 + T.press / 1000 - 0.002, 3);
+  expect(at(log, "space-down")[0].when).toBeCloseTo(12 + HIT / 1000 - DELAY, 3);
 });
 test("a sound that arrives after its moment is left out", async () => {
   const log = fakeAudio();
@@ -156,7 +215,7 @@ test("no audio, blocked audio and missing files are all silent, never errors", a
   blocked.start(0); blocked.update(50); blocked.stop();
 });
 
-const MATERIALS = ["silicone", "plush", "felt", "fabric", "paper", "ceramic", "can", "wood", "plastic", "metal", "leaf"];
+const MATERIALS = ["silicone", "plush", "felt", "fabric", "paper", "ceramic", "can", "wood", "plastic", "metal", "leaf", "purr", "engine"];
 async function touchable(options) {
   const log = fakeAudio();
   const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
@@ -169,7 +228,6 @@ describe("touching the things on the desk", () => {
 
   test("every material has its own sound", () => {
     expect(Object.keys(TOUCHES).sort()).toEqual([...MATERIALS].sort());
-    expect(new Set(Object.values(TOUCHES).map((t) => t.file)).size).toBe(MATERIALS.length);
     MATERIALS.forEach((name) => expect(SOUNDS[name]).toBeUndefined());
   });
   test("a touch is heard at once, from its very beginning, at a slightly different pitch each time", async () => {
@@ -178,7 +236,8 @@ describe("touching the things on the desk", () => {
     const make = window.AudioContext.prototype.createBufferSource;
     window.AudioContext.prototype.createBufferSource = function () { const s = make.call(this); log.sources = [...(log.sources ?? []), s]; return s; };
     window.AudioContext.prototype.outputLatency = 0.05;
-    for (let i = 0; i < 40; i++) { clock.mockReturnValue(1000 + i * 100); sound.touch(MATERIALS[i % MATERIALS.length]); }
+    const short = MATERIALS.slice(0, 11);
+    for (let i = 0; i < 40; i++) { clock.mockReturnValue(1000 + i * 100); sound.touch(short[i % short.length]); }
     expect(touches()).toHaveLength(40);
     touches().forEach((p) => { expect(p.when).toBe(10); expect(p.offset).toBe(0); });
     log.sources.filter((s) => s.buffer.file.startsWith("touch-")).forEach((s) => {
@@ -186,6 +245,31 @@ describe("touching the things on the desk", () => {
       expect(Math.abs(s.playbackRate.value - 1)).toBeLessThanOrEqual(0.04);
     });
     expect(rates.size).toBeGreaterThan(10);
+  });
+  test("each material has two takes, heard in turn", async () => {
+    const { clock, sound, touches } = await touchable();
+    const heard = (name) => { clock.mockReturnValue(clock() + 30000); sound.touch(name); return touches().at(-1).buffer.file; };
+    for (const name of MATERIALS) {
+      const first = heard(name);
+      heard(name === "can" ? "wood" : "can"); // another thing in between does not upset the turn
+      const second = heard(name);
+      expect([first, second].sort()).toEqual([`touch-${name}-2.mp3`, `touch-${name}.mp3`]);
+      expect(heard(name)).toBe(first);
+    }
+  });
+  test("the cat and the engine finish before they start again; other things need not wait", async () => {
+    const { clock, sound, touches } = await touchable();
+    for (const name of ["purr", "engine"]) {
+      clock.mockReturnValue(clock() + 60000);
+      const before = touches().length;
+      sound.touch(name);
+      clock.mockReturnValue(clock() + 500); sound.touch(name);
+      expect(touches()).toHaveLength(before + 1);
+      clock.mockReturnValue(clock() + 100); sound.touch("can");
+      expect(touches()).toHaveLength(before + 2);
+      clock.mockReturnValue(clock() + 25000); sound.touch(name); // the stand-in files last 20 s
+      expect(touches()).toHaveLength(before + 3);
+    }
   });
   test("at most one touch every 90 ms, whatever is touched", async () => {
     const { clock, sound, touches } = await touchable();
@@ -199,7 +283,7 @@ describe("touching the things on the desk", () => {
     const { log, clock, sound } = await touchable();
     sound.touch("plush");
     clock.mockReturnValue(2000); sound.touch("plush");
-    expect(log.played.map((p) => p.buffer.file).sort()).toEqual(["room-day.mp3", "touch-plush.mp3", "touch-plush.mp3"]);
+    expect(log.played.map((p) => p.buffer.file).sort()).toEqual(["room-day.mp3", "touch-plush-2.mp3", "touch-plush.mp3"]);
   });
   test("the intro can still start after a touch, in the same room", async () => {
     const { log, sound } = await touchable();

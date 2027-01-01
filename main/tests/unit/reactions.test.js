@@ -88,3 +88,8 @@ test("the sapling grows with each click for three stages, then starts again smal
   expect(sizes[3]).toBeCloseTo(1, 3);
   expect(grow.moving()).toBe(false);
 });
+
+test("the cat purrs and the racing poster revs", () => {
+  expect(REACTIONS.cat.sound).toBe("purr");
+  expect(REACTIONS.gt4Poster.sound).toBe("engine");
+});

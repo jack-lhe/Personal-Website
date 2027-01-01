@@ -11,13 +11,13 @@ const stiff = { speed: 4.6, calm: 0.22, hover: 0.3, hit: 0.9 };
 const slow = { speed: 1.05, calm: 0.13, hover: 0.34, hit: 0.9 };
 
 export const REACTIONS = {
-  cat: { ...soft, kind: "squash", size: 0.055, sound: "silicone" }, // soft silicone
+  cat: { ...soft, kind: "squash", size: 0.055, sound: "purr" }, // soft silicone
   piranha: { ...soft, speed: 1.9, kind: "bend", axis: "x", from: "bottom", size: 0.03, extra: "chomp", sound: "plush" },
   sapling: { ...slow, speed: 1.7, kind: "bend", axis: "x", from: "bottom", size: 0.012, extra: "grow", sound: "leaf" },
   figmaFlag: { ...slow, kind: "ripple", size: 0.016, sound: "felt" },
   hoodie: { ...slow, speed: 0.85, calm: 0.17, kind: "swing", axis: "z", size: 0.05, sound: "fabric" },
   claudePoster: { ...slow, speed: 1.6, kind: "curl", size: 0.02, sound: "paper" },
-  gt4Poster: { ...slow, speed: 1.6, kind: "curl", size: 0.02, sound: "paper" },
+  gt4Poster: { ...slow, speed: 1.6, kind: "curl", size: 0.02, sound: "engine" },
   frameFriends: { ...slow, speed: 1.3, kind: "swing", axis: "z", size: 0.035, sound: "wood" },
   frameSunset: { ...stiff, kind: "rock", axis: "x", size: 0.07, sound: "wood" },
   frameDinner: { ...stiff, kind: "rock", axis: "x", size: 0.07, sound: "wood" },

@@ -51,6 +51,7 @@ test("every material has a short sound", async ({ page }) => {
     }
   });
   const heard = await touches(page);
-  expect(heard).toHaveLength(12);
-  heard.forEach((t) => expect(t.seconds).toBeLessThan(0.6));
+  expect(heard).toHaveLength(14);
+  expect(heard.filter((t) => t.seconds < 0.6)).toHaveLength(12); // the cat and the engine take their time
+  heard.forEach((t) => expect(t.seconds).toBeLessThan(2));
 });
