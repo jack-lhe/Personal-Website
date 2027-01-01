@@ -1,10 +1,17 @@
 import { test, expect } from "@playwright/test";
+import { SOUNDS, TOUCHES } from "../../src/intro/sound.js";
 
 const listen = (page) => page.addInitScript(() => {
   window.played = [];
   window.opened = [];
   const Real = window.AudioContext;
   window.AudioContext = class extends Real { constructor(...a) { super(...a); window.opened.push(this); } };
+  window.unpacking = { begun: 0, done: 0 };
+  const unpack = BaseAudioContext.prototype.decodeAudioData;
+  BaseAudioContext.prototype.decodeAudioData = function (...a) {
+    window.unpacking.begun += 1;
+    return unpack.apply(this, a).finally(() => { window.unpacking.done += 1; });
+  };
   const start = AudioBufferSourceNode.prototype.start;
   AudioBufferSourceNode.prototype.start = function (...a) { window.played.push({ loop: this.loop, seconds: this.buffer.duration }); return start.apply(this, a); };
 });
@@ -15,14 +22,15 @@ test("clicking things on the desk is heard in the room, and does not start the i
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await listen(page);
-  const sounds = page.waitForResponse(/touch-silicone\.mp3/);
   await page.goto("/");
   await idle(page);
-  await sounds;
-  await page.waitForTimeout(1500); // decoding
+  // A touch is silent until its sound is unpacked, and a busy computer takes its time.
+  const files = Object.keys(SOUNDS).length + Object.keys(TOUCHES).length * 2;
+  await expect.poll(() => page.evaluate(() => window.unpacking), { timeout: 30000 }).toEqual({ begun: files, done: files });
   await page.mouse.click(425, 540); // the cat
   await expect.poll(() => page.evaluate(() => window.opened.map((c) => c.state))).toEqual(["running"]);
   await expect.poll(() => page.evaluate(() => window.played.map((p) => p.loop).sort())).toEqual([false, true]); // the touch, and the room
+  await page.waitForTimeout(150); // touches closer together than a hand can manage make one sound
   await page.mouse.click(282, 555); // the mug
   await expect.poll(async () => (await touches(page)).length).toBe(2);
   await idle(page);

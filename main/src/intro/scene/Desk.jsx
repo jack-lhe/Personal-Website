@@ -71,7 +71,7 @@ export default function Desk({ parts, lamp, art, day, getElapsed, started, still
     const now = timelineAt(ms);
     const shown = screenAt(ms, still);
     lit.screen.draw(shown);
-    lit.tube.update({ pointer: shown.pointer, tube: tubeAt(ms, still), zoom: now.zoom, ms, still, exact: gl.getPixelRatio() === window.devicePixelRatio });
+    lit.tube.update({ pointer: shown.pointer, tube: tubeAt(ms, still), zoom: now.zoom, ms, still, density: gl.getPixelRatio() / window.devicePixelRatio });
     setScreenGlow(screenLight(ms, still));
     power.set(powerAt(ms));
     parts.spacebar.position.y = keyUp - keyDropAt(ms);

@@ -206,8 +206,8 @@ for (const [name, size] of [["wide", { width: 1280, height: 720 }], ["very wide"
     await page.clock.runFor(700);
     await expect(intro(page)).toHaveAttribute("data-phase", "login");
     await expect(page.locator("canvas")).toHaveCount(1);
-    // The fade from black runs on real time, which the paused clock does not hold.
-    await page.locator(".intro-black--reveal").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    // Fades run on real time, which the paused clock does not hold: wait for all that end.
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime < Infinity).map((a) => a.finished)));
     expect(await share(page, [192, 192, 192])).toBeGreaterThan(0.1); // window gray
     expect(await share(page, [0, 128, 128])).toBeGreaterThan(0.3);
   });

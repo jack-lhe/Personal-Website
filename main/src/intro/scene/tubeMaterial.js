@@ -29,7 +29,7 @@ uniform float haze;     // glow of the empty picture while the tube warms up
 uniform float blur;    // 1: out of focus
 uniform float close;   // 0 from the desk, 1 when the glass fills the window
 uniform float roll;
-uniform float stripes; // 0 when the window will resize the drawing, which would turn stripes into bands
+uniform float density; // drawn pixels for each pixel of the display
 uniform vec3 bare;
 uniform float even; // 1: a plain picture, as the web page will draw it      // gray of the glass while it shows no picture
 uniform float mirroring; // 1 while the screen is off, 0 once it is lit
@@ -99,9 +99,10 @@ void main() {
   float bright = dot(col, vec3(0.3, 0.6, 0.1));
   col *= 1.0 + lineShow * mix(0.24, 0.13, bright) * cos(6.28318 * (line - 0.5));
 
-  // Red, green and blue stripes, locked to the pixels of the window.
-  vec3 stripe = 0.5 + 0.5 * cos(6.28318 * (gl_FragCoord.x / 3.0 - vec3(0.0, 1.0, 2.0) / 3.0));
-  col *= 1.0 + close * (1.0 - even) * stripes * 0.18 * (stripe - 0.5);
+  // Red, green and blue stripes, locked to the pixels of the display. A drawing with fewer
+  // pixels than the display is enlarged, which would turn stripes into bands.
+  vec3 stripe = 0.5 + 0.5 * cos(6.28318 * (gl_FragCoord.x / (3.0 * density) - vec3(0.0, 1.0, 2.0) / 3.0));
+  col *= 1.0 + close * (1.0 - even) * step(0.999, density) * 0.18 * (stripe - 0.5);
 
   // Corners are darker. Close up the window shows only the upper part of the glass, so
   // measure from the middle of what is seen: all four corners then darken alike.
@@ -142,13 +143,13 @@ export function createTube(screen, mirror, day = true) {
     glassAt: { value: new THREE.Vector3(...SCREEN.center) },
     close: { value: 0 },
     roll: { value: 0 },
-    stripes: { value: 1 },
+    density: { value: 1 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms, vertexShader, fragmentShader, transparent: true, toneMapped: false, depthWrite: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
-  const update = ({ pointer, tube, zoom, ms, still, exact }) => {
+  const update = ({ pointer, tube, zoom, ms, still, density }) => {
     uniforms.spread.value.set(tube.width, tube.height);
     uniforms.gain.value = tube.gain;
     uniforms.haze.value = tube.haze;
@@ -158,7 +159,7 @@ export function createTube(screen, mirror, day = true) {
     uniforms.mirroring.value = tube.mirror;
     uniforms.close.value = zoom ** 3;
     uniforms.roll.value = still ? 0 : (ms / 5200) % 1;
-    uniforms.stripes.value = exact ? 1 : 0;
+    uniforms.density.value = density;
     if (!pointer) { uniforms.pointer.value.z = -1; return; }
     const [column, x, y] = HOT[pointer.kind];
     uniforms.pointer.value.set(pointer.x - x, pointer.y - y, column);

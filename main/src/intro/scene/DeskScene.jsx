@@ -69,6 +69,19 @@ function Lifecycle({ loaded, onReady, onFail }) {
   return null;
 }
 
+const readView = () => ({ width: window.innerWidth, height: window.innerHeight, device: window.devicePixelRatio });
+
+// The size of the window and how dense its display is, also after it changes.
+function useWindowView() {
+  const [view, setView] = useState(readView);
+  useEffect(() => {
+    const change = () => setView(readView());
+    window.addEventListener("resize", change);
+    return () => window.removeEventListener("resize", change);
+  }, []);
+  return view;
+}
+
 // Only mounted while idle, so quality never changes during the zoom.
 function FrameGuard({ governor }) {
   useFrame((_, delta) => governor.sample(delta * 1000));
@@ -97,6 +110,7 @@ function useDesk(day, onFail) {
 export default function DeskScene({ getElapsed, started, frozen, reducedMotion, onReady, onStart, onTouch, onFail }) {
   const day = useMemo(() => isDaytime(new Date()), []);
   const [tier, setTier] = useState(0);
+  const view = useWindowView();
   const desk = useDesk(day, onFail);
   const [video, setVideo] = useState(null);
   const [governor] = useState(() => createGovernor(setTier));
@@ -105,7 +119,7 @@ export default function DeskScene({ getElapsed, started, frozen, reducedMotion, 
     {!reducedMotion && <video ref={setVideo} data-testid="switch-video" src="/assets/desk/video/kart.mp4" muted loop playsInline preload="auto" hidden aria-hidden="true" />}
     <Canvas
       frameloop={frozen ? "never" : "always"} // the desktop needs the time more
-      dpr={pixelRatioFor(tier)}
+      dpr={pixelRatioFor(tier, view)}
       camera={{ fov: CAMERA.fov, near: 0.02, far: 10, position: CAMERA.position }}
       shadows="percentage"
       gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.AgXToneMapping, toneMappingExposure: EXPOSURE }}
