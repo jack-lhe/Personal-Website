@@ -108,3 +108,11 @@ test("reduced motion starts with the form filled in and hides the moving pointer
   expect(s).toMatchObject({ mode: "desktop", dialog: true, name: NAME_LENGTH, pointer: null });
   expect(T.done - T.reducedStart).toBeLessThan(2000);
 });
+
+test("the hand stops just short of OK, sees it, and corrects before it clicks", () => {
+  const goal = screenAt(CLICKS.ok[0]).pointer;
+  const gap = (ms) => { const p = screenAt(CLICKS.ok[0] - ms).pointer; return Math.hypot(p.x - goal.x, p.y - goal.y); };
+  expect(gap(170)).toBeGreaterThanOrEqual(2);
+  expect(gap(170)).toBeLessThanOrEqual(6);
+  expect(gap(40)).toBe(0);
+});

@@ -30,6 +30,7 @@ uniform float blur;    // 1: out of focus
 uniform float close;   // 0 from the desk, 1 when the glass fills the window
 uniform float roll;
 uniform float stripes; // 0 when the window will resize the drawing, which would turn stripes into bands
+uniform vec3 bare;      // gray of the glass while it shows no picture
 uniform sampler2D mirror; // the room behind the visitor: 150 by 80 degrees of it
 uniform vec3 glassAt;
 varying vec2 vUv;
@@ -123,11 +124,15 @@ void main() {
   // Added to the dark glass underneath, whose own baked reflections are coarse and must be
   // gone by the time the picture fills the view.
   float cover = max(smoothstep(0.0, 0.8, close), 0.8 * shine);
+  lit += bare * cover;
   gl_FragColor = vec4(lit, cover);
   #include <colorspace_fragment>
 }`;
 
-export function createTube(screen, mirror) {
+const GLASS = { day: [0.031, 0.0375, 0.0345], night: [0.0078, 0.0094, 0.0088] }; // as in the baked picture of the glass
+
+export function createTube(screen, mirror, day = true) {
+  const glass = new THREE.Vector3(...GLASS[day ? "day" : "night"]);
   const uniforms = {
     map: { value: screen.texture },
     pointers: { value: screen.pointers },
@@ -136,6 +141,7 @@ export function createTube(screen, mirror) {
     gain: { value: 0 },
     haze: { value: 0 },
     blur: { value: 0 },
+    bare: { value: new THREE.Vector3() },
     mirror: { value: mirror },
     glassAt: { value: new THREE.Vector3(...SCREEN.center) },
     close: { value: 0 },
@@ -151,6 +157,7 @@ export function createTube(screen, mirror) {
     uniforms.gain.value = tube.gain;
     uniforms.haze.value = tube.haze;
     uniforms.blur.value = tube.soft;
+    uniforms.bare.value.copy(glass).multiplyScalar(tube.bare);
     uniforms.close.value = zoom ** 3;
     uniforms.roll.value = still ? 0 : (ms / 5200) % 1;
     uniforms.stripes.value = exact ? 1 : 0;

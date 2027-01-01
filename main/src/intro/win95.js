@@ -37,7 +37,8 @@ const BLINK = 229; // the cursor of a text screen: 16 pictures on, 16 off, at 70
 const START = { x: 320, y: 262 };
 const MOVES = [
   [at(1295), at(1650), 283, 200, -7],
-  [at(3020), at(3375), 503, 134, 15],
+  [at(2980), at(3262), 499, 136, 14], // a little short of the button
+  [at(3285), at(3392), 503, 134, 0],
   [CLOSED - 20, T.done, 462, 176, 6], // the hand lets go
 ];
 const ease = (t) => t * t * t * (t * (6 * t - 15) + 10);

@@ -33,7 +33,7 @@ function useLitScreen(glass, art, day) {
       uv[i * 2 + 1] = (at.getY(i) - SCREEN.center[1]) / SCREEN.height + 0.5;
     }
     geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-    return { screen, geometry, tube: createTube(screen, art.mirror) };
+    return { screen, geometry, tube: createTube(screen, art.mirror, day) };
   }, [glass, art, day]);
   useEffect(() => () => {
     lit.screen.dispose();

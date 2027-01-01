@@ -5,12 +5,21 @@ import { get, loadModel, loadTexture } from "./loadDesk.js";
 
 // Skin lets a little light through: red reaches past the edge of the light, but
 // only where that light arrives. What the arm itself shades stays dark.
+// The model carries, in the alpha of its vertex color, how much of the room each point sees
+// while the key is held: little between the folded fingers and under the palm. Away from the
+// keyboard the fingers are open, so to the right of it most of that shade goes.
 const SKIN = `
+  float skinOpen() {
+    float away = smoothstep(0.19, 0.29, -vViewPosition.x);
+    return mix(smoothstep(0.20, 0.80, vColor.a), 1.0, 0.8 * away);
+  }
   void skinDirect(const in IncidentLight light, const in vec3 position, const in vec3 normal, const in vec3 view, const in vec3 coat, const in PhysicalMaterial material, inout ReflectedLight reflected) {
-    RE_Direct_Physical(light, position, normal, view, coat, material, reflected);
+    IncidentLight seen = light;
+    seen.color *= mix(0.17, 1.0, smoothstep(0.0, 0.5, skinOpen())); // not every light has a shadow: none gets into the deepest gaps
+    RE_Direct_Physical(seen, position, normal, view, coat, material, reflected);
     float lit = dot(normal, light.direction);
     float through = max(0.0, (lit + 0.35) / 1.35) - max(0.0, lit);
-    reflected.directDiffuse += BRDF_Lambert(material.diffuseColor) * vec3(0.55, 0.13, 0.06) * through * light.color;
+    reflected.directDiffuse += BRDF_Lambert(material.diffuseColor) * vec3(0.55, 0.13, 0.06) * through * skinOpen() * light.color;
   }
   #undef RE_Direct
   #define RE_Direct skinDirect
@@ -31,7 +40,7 @@ const FLEECE = `
 // The side toward the desk also gets what the sunlit wood throws back.
 const FLEECE_FILL = "reflectedLight.indirectDiffuse *= 2.1;";
 // Light that reaches the shaded side of a hand has passed through or bounced off skin: darker, and much redder.
-const SKIN_FILL = "reflectedLight.indirectDiffuse *= vec3(1.15, 0.95, 0.85);";
+const SKIN_FILL = "reflectedLight.indirectDiffuse *= vec3(1.15, 0.95, 0.85) * mix(0.2, 1.0, skinOpen());";
 
 // The film look that the rest of the room was developed with in Blender. Dark navy
 // would be crushed to black by the full contrast, so each material sets its own.
@@ -100,7 +109,7 @@ export async function loadArm(time, signal) {
   const [gltf, light, skinColor, skinNormal, sleeveColor, sleeveNormal] = results.map((r) => r.value);
   for (const t of [sleeveColor, sleeveNormal]) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.MirroredRepeatWrapping; }
   const arm = armMotion(gltf);
-  arm.hand.material = develop(new THREE.MeshPhysicalMaterial({ map: skinColor, normalMap: skinNormal, roughness: 0.5, specularIntensity: 0.8 }), { contrast: 1.12, direct: SKIN, after: SKIN_FILL });
+  arm.hand.material = develop(new THREE.MeshPhysicalMaterial({ vertexColors: true, map: skinColor, normalMap: skinNormal, roughness: 0.5, specularIntensity: 0.8 }), { contrast: 1.12, direct: SKIN, after: SKIN_FILL });
   arm.sleeve.material = develop(new THREE.MeshPhysicalMaterial({
     map: sleeveColor, normalMap: sleeveNormal, color: new THREE.Color(0.98, 0.98, 1.06), roughness: 1, specularIntensity: 0.12, side: THREE.DoubleSide,
   }), { ...(time === "day" ? { contrast: 1, color: 0.8 } : { contrast: 0.95, color: 0.5 }), // moonlight on navy: nearly gray, and never quite black

@@ -35,7 +35,7 @@ test("the power light comes on with the power, before the picture, and stays on"
   expect(powerAt(T.reducedStart)).toBe(1);
 });
 test("reduced motion has no warm-up and no flicker", () => {
-  for (let t = T.reducedStart; t < T.done; t += 7) expect(tubeAt(t, true)).toEqual({ width: 1, height: 1, gain: 1, haze: 0, soft: 0 });
+  for (let t = T.reducedStart; t < T.done; t += 7) expect(tubeAt(t, true)).toEqual({ width: 1, height: 1, gain: 1, haze: 0, soft: 0, bare: 0 });
 });
 test("light from the screen never flashes more than three times in a second", () => {
   const total = (t) => screenLight(t).reduce((a, b) => a + b, 0) / 3;
@@ -85,4 +85,11 @@ test("the start-up logo is shown a little below full white, so its clouds keep t
   expect(screenAt(splash).mode).toBe("splash");
   expect(tubeAt(splash).gain).toBeLessThan(0.9);
   expect(tubeAt(splash).gain).toBeGreaterThan(0.7);
+});
+
+test("between two pictures the glass is the gray of the room's light, not black", () => {
+  expect(tubeAt(4230).bare).toBe(1);
+  expect(tubeAt(3600).bare).toBe(0);
+  expect(tubeAt(5000).bare).toBe(0);
+  expect(tubeAt(4230, true).bare).toBe(0);
 });

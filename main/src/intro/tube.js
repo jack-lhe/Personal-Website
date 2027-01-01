@@ -17,10 +17,11 @@ export const powerAt = (ms) => span(ms, T.bootStart, 60);
 // A cold tube fades up. The whole picture is there from the first moment, dim, soft and
 // a touch small, until the cathodes are hot and the high voltage has settled.
 // width, height: how much of the glass the picture covers. gain: its brightness.
+// bare: 1 while there is no picture and the gray of the glass shows.
 // haze: light where the picture is black. soft: 1 is out of focus.
 export function tubeAt(ms, still = false) {
-  if (still) return { width: 1, height: 1, gain: 1, haze: 0, soft: 0 };
-  if (ms < PICTURE_AT) return { width: 1, height: 1, gain: 0, haze: 0, soft: 1 };
+  if (still) return { width: 1, height: 1, gain: 1, haze: 0, soft: 0, bare: 0 };
+  if (ms < PICTURE_AT) return { width: 1, height: 1, gain: 0, haze: 0, soft: 1, bare: 1 };
   const warm = smooth(span(ms, PICTURE_AT, WARM));
   const size = 0.965 + 0.035 * easeOut(span(ms, PICTURE_AT, WARM));
   const { mode } = screenAt(ms);
@@ -32,6 +33,7 @@ export function tubeAt(ms, still = false) {
     gain: warm * lock * (LEVEL[mode] ?? 1) * (1 + flicker),
     haze: 0.07 * (1 - smooth(span(ms, PICTURE_AT + 150, WARM - 150))), // even black glows at first
     soft: 1 - smooth(span(ms, PICTURE_AT, WARM)),
+    bare: mode === "blank" ? 1 : 0,
   };
 }
 
