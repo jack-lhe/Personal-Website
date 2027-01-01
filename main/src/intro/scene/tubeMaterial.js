@@ -44,10 +44,18 @@ vec3 mirrored() {
   vec3 away = reflect(look, normal);
   vec2 angle = vec2(atan(away.x, away.z), asin(clamp(away.y, -1.0, 1.0)));
   vec2 at = 0.5 + (angle * 2.2 - vec2(0.30, 0.10)) / vec2(2.618, 1.396);
+  // The glass is etched against glare, so the room is a soft glow in it, not a picture.
   // Past the edge of the room's picture there is nothing to show: blur it and let it go dark.
   vec2 past = max(abs(at - 0.5) - 0.48, 0.0);
   float beyond = past.x + past.y;
-  vec3 c = textureLod(mirror, clamp(vec2(at.x, 1.0 - at.y), 0.0, 1.0), 2.6 + min(4.0, beyond * 40.0)).rgb * exp(-beyond * 7.0);
+  float level = 2.4 + min(4.0, beyond * 40.0);
+  vec3 c = vec3(0.0);
+  for (int i = 0; i < 12; i++) { // many small looks side by side: one large one would show as blocks
+    float k = float(i) + 0.5;
+    vec2 off = vec2(cos(k * 2.39996), sin(k * 2.39996)) * sqrt(k / 12.0) * vec2(0.016, 0.030);
+    c += textureLod(mirror, clamp(vec2(at.x, 1.0 - at.y) + off, 0.0, 1.0), level).rgb;
+  }
+  c *= exp(-beyond * 7.0) / 12.0;
   float grazing = 1.0 - max(dot(-look, normal), 0.0);
   c = c * c * 6.0;
   c *= smoothstep(-0.25, 0.9, dot(c, vec3(0.33)));
@@ -108,9 +116,9 @@ void main() {
   vec3 lit = col * gain * falloff * hum * edge.x * edge.y;
 
   // Switched-off glass is gray, not black, and mirrors the room behind the visitor.
-  vec2 rim = smoothstep(vec2(0.5), vec2(0.455, 0.44), abs(c));
+  vec2 rim = smoothstep(vec2(0.5), vec2(0.491, 0.488), abs(c)); // the gray runs up to the bezel, which shades only its very edge
   float shine = min(1.0, dot(lit, vec3(0.3, 0.6, 0.1))); // a bright picture drowns the reflections
-  lit += (mirrored() * 0.6 + 0.004) * (1.0 - close) * (1.0 - 0.6 * shine) * rim.x * rim.y;
+  lit += (mirrored() * 0.75 + vec3(0.0085, 0.0098, 0.0100)) * (1.0 - close) * (1.0 - 0.6 * shine) * rim.x * rim.y;
 
   // Added to the dark glass underneath, whose own baked reflections are coarse and must be
   // gone by the time the picture fills the view.
