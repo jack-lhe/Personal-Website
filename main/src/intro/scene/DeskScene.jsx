@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import Computer from "./Computer.jsx";
@@ -9,7 +9,12 @@ import { timelineAt, coverDistance } from "../timeline.js";
 import { createGovernor, pixelRatioFor } from "../frameGovernor.js";
 import { isDaytime } from "../../dayNight.js";
 
-const DRIFT = 0.02; // meters the camera follows the mouse
+// The build drops this branch, so visitors never download the editor.
+const LayoutEditor = import.meta.env.DEV && new URLSearchParams(window.location.search).has("edit")
+  ? lazy(() => import("./LayoutEditor.jsx"))
+  : null;
+
+const DRIFT = LayoutEditor ? 0 : 0.02; // meters the camera follows the mouse
 const FIT_ASPECT = 1.6; // narrower windows step back so the desk still fits
 
 const screenCenter = new THREE.Vector3(...SCREEN.center);
@@ -98,6 +103,7 @@ export default function DeskScene({ getElapsed, started, reducedMotion, onReady,
       <Hand getElapsed={getElapsed} />
       <CameraRig getElapsed={getElapsed} reducedMotion={reducedMotion} />
       {!started && <FrameGuard governor={governor} />}
+      {LayoutEditor && <Suspense fallback={null}><LayoutEditor /></Suspense>}
       <Lifecycle onReady={onReady} onFail={onFail} />
     </Canvas>
   );

@@ -5,6 +5,7 @@ import { T, advance, timelineAt } from "./timeline.js";
 import "./intro.css";
 
 const LOAD_LIMIT = 15000;
+const EDITING = import.meta.env.DEV && new URLSearchParams(window.location.search).has("edit");
 const LOGIN_STEPS = 40; // the login redraws this many times at most
 
 class SceneBoundary extends Component {
@@ -41,6 +42,7 @@ export default function IntroShell({ onSceneReady, onLogin, onDone, onSkip, onFa
   }, [onSceneReady]);
 
   const start = useCallback(() => {
+    if (EDITING) return;
     if (reducedMotion) elapsed.current = T.loginStart; // no hand, boot or zoom
     setPhase((p) => (p === "idle" ? timelineAt(elapsed.current).phase : p));
   }, [reducedMotion]);
