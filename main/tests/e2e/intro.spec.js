@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 const intro = (p) => p.getByTestId("intro");
 const phase = (p, name) => expect(intro(p)).toHaveAttribute("data-phase", name, { timeout: 20000 });
 const idle = (p) => phase(p, "idle");
-const desktop = (p) => expect(p.getByText("Developed by Jack He")).toBeVisible({ timeout: 25000 });
+const desktop = (p) => expect(p.getByText("Developed by Jack He")).toBeVisible({ timeout: 40000 });
 
 test("space plays the intro and opens the desktop", async ({ page }) => {
   await page.goto("/");
@@ -20,7 +20,7 @@ test("holding a key does not restart the intro", async ({ page }) => {
   await page.goto("/");
   await idle(page);
   await page.keyboard.down("Space");
-  await phase(page, "boot");
+  await expect(intro(page)).toHaveAttribute("data-phase", /boot|zoom/, { timeout: 20000 });
   await page.keyboard.down("Space");
   await expect(intro(page)).not.toHaveAttribute("data-phase", "hand");
   await desktop(page);
@@ -176,4 +176,59 @@ test("skipping while the models load cancels the downloads", async ({ page }) =>
   await page.getByLabel("skip intro").click();
   await desktop(page);
   await expect.poll(() => cancelled.some((u) => u.includes("pc.glb"))).toBe(true);
+});
+
+// Share of the window covered by a color, allowing for the tube's tint.
+const share = async (page, color) => {
+  const png = (await page.screenshot()).toString("base64");
+  return page.evaluate(async ([data, [r, g, b]]) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const c = new OffscreenCanvas(image.width, image.height).getContext("2d");
+    c.drawImage(image, 0, 0);
+    const d = c.getImageData(0, 0, image.width, image.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - r) < 45 && Math.abs(d[i + 1] - g) < 45 && Math.abs(d[i + 2] - b) < 45) n += 1;
+    return n / (d.length / 4);
+  }, [png, color]);
+};
+
+for (const [name, size] of [["wide", { width: 1280, height: 720 }], ["very wide", { width: 1720, height: 720 }]]) {
+  test(`the sign-in window is shown on the computer's own glass, ${name}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.clock.install();
+    await page.goto("/");
+    await idle(page);
+    await page.clock.pauseAt(Date.now() + 60000); // from here on, time moves only when told to
+    await page.keyboard.press("Space");
+    await page.clock.runFor(700);
+    await expect(intro(page)).toHaveAttribute("data-phase", "login");
+    await expect(page.locator("canvas")).toHaveCount(1);
+    await page.waitForTimeout(700); // the fade from black runs on real time, which the paused clock does not hold
+    expect(await share(page, [192, 192, 192])).toBeGreaterThan(0.1); // window gray
+    expect(await share(page, [0, 128, 128])).toBeGreaterThan(0.3);
+  });
+}
+
+test("the sign-in dissolves into the desktop", async ({ page }) => {
+  await page.goto("/");
+  await idle(page);
+  await page.evaluate(() => {
+    window.__seen = [];
+    const watch = () => {
+      const el = document.querySelector("[data-testid=intro]");
+      if (el) window.__seen.push(Number(getComputedStyle(el).opacity));
+      if (el) requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  await page.keyboard.press("Space");
+  await expect(intro(page)).toHaveCount(0, { timeout: 30000 });
+  expect((await page.evaluate(() => window.__seen)).some((o) => o > 0 && o < 1)).toBe(true);
+});
+
+test("a missing sign-in picture opens the desktop", async ({ page }) => {
+  await page.route(/win95\.png/, (r) => r.fulfill({ status: 404 }));
+  await page.goto("/");
+  await desktop(page);
 });

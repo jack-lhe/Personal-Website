@@ -3,9 +3,9 @@
   src: url("/assets/desk/fonts/cinzel-latin.woff2") format("woff2");
   font-display: swap;
 }
-@font-face { font-family: "W95FA"; src: url("/assets/shared/W95FA.otf"); }
 
 .intro { position: fixed; inset: 0; z-index: 2147483000; background: #000; overflow: hidden; user-select: none; }
+.intro--leaving { opacity: 0; transition: opacity .4s ease-in-out; }
 .intro-black { position: absolute; inset: 0; background: #000; pointer-events: none; }
 .intro-black--clear { opacity: 0; transition: opacity 2s ease-out; }
 
@@ -26,27 +26,11 @@
 .intro-skip input { width: 14px; height: 14px; margin: 0; accent-color: #d9a066; cursor: pointer; }
 .intro-prompt:focus-visible, .intro-skip input:focus-visible { outline: 2px solid #fff3df; outline-offset: 3px; }
 
-/* Explicit values throughout: the desktop's page-wide styles arrive underneath
-   while this is showing, and nothing here may move when they do. */
-.login { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #008080; color: #000; font: 400 15px/1.25 "W95FA", Tahoma, sans-serif; }
-.login * { box-sizing: border-box; }
-.login--fade { animation: intro-appear .5s both; }
-.login-box { width: 470px; padding: 3px; background: #c0c0c0; box-shadow: inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #000, inset 2px 2px 0 #fff, inset -2px -2px 0 #808080; }
-.login-title { height: 24px; padding: 0 6px; line-height: 24px; font-weight: 700; color: #fff; background: linear-gradient(90deg, #000080, #1084d0); }
-.login-body { display: flex; gap: 14px; padding: 16px 12px 18px; }
-.login-icon { width: 32px; height: 32px; image-rendering: pixelated; }
-.login-fields { flex: 1; min-width: 0; }
-.login-hint { margin-bottom: 14px; }
-.login-row { display: flex; align-items: center; margin-top: 8px; }
-.login-row > span { width: 78px; }
-.login-field { flex: 1; display: flex; align-items: center; height: 24px; padding: 0 6px; background: #fff; letter-spacing: 1px; box-shadow: inset 1px 1px 0 #808080, inset -1px -1px 0 #fff, inset 2px 2px 0 #000, inset -2px -2px 0 #dfdfdf; }
-.login-caret { width: 1px; height: 14px; margin-left: 2px; background: #000; animation: intro-blink 1s step-end infinite; }
-.login-buttons { display: flex; flex-direction: column; gap: 7px; }
-.login-button { width: 76px; height: 25px; line-height: 25px; text-align: center; background: #c0c0c0; box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #000, inset -2px -2px 0 #808080; }
-.login-button--down { padding: 1px 0 0 1px; box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080; }
+/* Reduced motion goes straight to the sign-in, so it fades in from black. */
+.intro-black--reveal { animation: intro-reveal .5s both; }
 
 @keyframes intro-appear { from { opacity: 0; } to { opacity: 1; } }
 @keyframes intro-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @keyframes intro-breathe { 0%, 100% { opacity: .95; } 50% { opacity: .45; } }
-@keyframes intro-blink { 50% { opacity: 0; } }
+@keyframes intro-reveal { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .intro-prompt { animation: none; } }

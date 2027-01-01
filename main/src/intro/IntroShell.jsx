@@ -1,11 +1,10 @@
 import React, { Component, useCallback, useEffect, useRef, useState } from "react";
-import LoginScreen from "./LoginScreen.jsx";
 import { isStartKey } from "./rules.js";
 import { T, advance, timelineAt } from "./timeline.js";
 import "./intro.css";
 
 const LOAD_LIMIT = 15000;
-const LOGIN_STEPS = 40; // the login redraws this many times at most
+const DISSOLVE_LIMIT = 1500; // in case the browser never reports the end of the dissolve
 
 class SceneBoundary extends Component {
   state = { failed: false };
@@ -14,9 +13,8 @@ class SceneBoundary extends Component {
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-export default function IntroShell({ onSceneReady, onLogin, onDone, onSkip, onFail }) {
+export default function IntroShell({ leaving, onLeft, onSceneReady, onLogin, onDone, onSkip, onFail }) {
   const [phase, setPhase] = useState("loading");
-  const [login, setLogin] = useState(0);
   const [Scene, setScene] = useState(null);
   const [reducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const elapsed = useRef(0);
@@ -49,7 +47,7 @@ export default function IntroShell({ onSceneReady, onLogin, onDone, onSkip, onFa
   }, [onSceneReady]);
 
   const start = useCallback(() => {
-    if (reducedMotion) elapsed.current = T.loginStart; // no hand, boot or zoom
+    if (reducedMotion) elapsed.current = T.reducedStart; // no hand, boot or zoom
     setPhase((p) => (p === "idle" ? timelineAt(elapsed.current).phase : p));
   }, [reducedMotion]);
 
@@ -73,7 +71,6 @@ export default function IntroShell({ onSceneReady, onLogin, onDone, onSkip, onFa
       last = now;
       const at = timelineAt(elapsed.current);
       setPhase(at.phase);
-      setLogin(Math.round(at.login * LOGIN_STEPS) / LOGIN_STEPS);
       if (at.phase !== "done") frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -84,11 +81,17 @@ export default function IntroShell({ onSceneReady, onLogin, onDone, onSkip, onFa
   useEffect(() => { if (atLogin) onLogin(); }, [atLogin, onLogin]);
   useEffect(() => { if (phase === "done") onDone(); }, [phase, onDone]);
 
+  useEffect(() => {
+    if (!leaving) return undefined;
+    const timer = setTimeout(onLeft, DISSOLVE_LIMIT);
+    return () => clearTimeout(timer);
+  }, [leaving, onLeft]);
+
   return (
-    <div className="intro" data-testid="intro" data-phase={phase === "done" ? "login" : phase}>
-      {Scene && !atLogin && (
+    <div className={`intro ${leaving ? "intro--leaving" : ""}`} onTransitionEnd={(e) => { if (leaving && e.target === e.currentTarget) onLeft(); }} data-testid="intro" data-phase={phase === "done" ? "login" : phase}>
+      {Scene && (
         <SceneBoundary onFail={onFail}>
-          <Scene getElapsed={getElapsed} started={started} reducedMotion={reducedMotion} onReady={ready} onStart={start} onFail={onFail} />
+          <Scene frozen={phase === "done"} getElapsed={getElapsed} started={started} reducedMotion={reducedMotion} onReady={ready} onStart={start} onFail={onFail} />
         </SceneBoundary>
       )}
       <div className={`intro-black ${phase === "loading" ? "" : "intro-black--clear"}`} />
@@ -104,7 +107,7 @@ export default function IntroShell({ onSceneReady, onLogin, onDone, onSkip, onFa
           </label>
         </div>
       )}
-      {atLogin && <LoginScreen progress={login} fade={reducedMotion} />}
+      {atLogin && reducedMotion && <div className="intro-black intro-black--reveal" />}
     </div>
   );
 }

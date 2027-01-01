@@ -1,43 +1,92 @@
 import * as THREE from "three";
+import { BOXES, NAME_LENGTH } from "../win95.js";
 
-export const LOGIN_TEAL = "#008080"; // must match LoginScreen's background
-const LINES = ["JBM Personal Computer", "", "Memory test: 640K OK", "", "Starting '95 OS..."];
-const FADE_STEPS = 12;
+const ART = "/assets/desk/login/";
+const TEAL = "#008080";
+const W = 640;
+const H = 480;
 
-// What the screen shows for a given moment, as plain data.
-export function screenState({ boot, zoom }) {
-  return {
-    lines: boot <= 0 ? 0 : Math.min(LINES.length, 1 + Math.floor(boot * LINES.length)),
-    teal: Math.round(Math.min(1, Math.max(0, (zoom - 0.15) / 0.5)) * FADE_STEPS) / FADE_STEPS,
-  };
+async function picture(file, signal) {
+  const res = await fetch(ART + file, { signal });
+  if (!res.ok) throw new Error(`${file}: ${res.status}`);
+  return createImageBitmap(await res.blob());
 }
 
+// win95.png holds the sign-in window, pressed button, name, star, pointers and text
+// mode letters, cut from real screenshots and fonts. splash.webp is the start-up logo.
+export async function loadScreenArt(signal) {
+  const [sheet, splash] = await Promise.all([picture("win95.png", signal), picture("splash.webp", signal)]);
+  return { sheet, splash, dispose: () => { sheet.close(); splash.close(); } };
+}
+
+const NAME_STOPS = [0, 5, 11, 17, 23, 26, 34, 40]; // width of the name after each letter
+const STAR = 4;
+const BAR = { y: 389, h: 11, step: 32 };
+const LINE = 19.2; // text mode: 25 lines stretched over the full height
+
 // Redraws, and re-sends the image to the graphics card, only when it changes.
-export function createScreen() {
+// The pointer moves every frame, so it is a separate small texture.
+export function createScreen({ sheet, splash }) {
   const canvas = document.createElement("canvas");
-  canvas.width = 640;
-  canvas.height = 480;
-  const g = canvas.getContext("2d");
+  canvas.width = W;
+  canvas.height = H;
+  const g = canvas.getContext("2d", { alpha: false });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  let last = null;
+  texture.anisotropy = 8;
 
-  const draw = (time) => {
-    const { lines, teal } = screenState(time);
-    const key = `${lines}/${teal}`;
+  const small = document.createElement("canvas");
+  small.width = 96;
+  small.height = 32;
+  small.getContext("2d").drawImage(sheet, 464, 80, 96, 32, 0, 0, 96, 32);
+  const pointers = new THREE.CanvasTexture(small);
+  pointers.colorSpace = THREE.SRGBColorSpace;
+  pointers.generateMipmaps = false;
+  pointers.minFilter = pointers.magFilter = THREE.NearestFilter;
+
+  const text = (string, column, row) => [...string].forEach((c, i) => {
+    const n = c.charCodeAt(0) - 32;
+    g.drawImage(sheet, (n % 80) * 8, 144 + 16 * Math.floor(n / 80), 8, 16, (column + i) * 8, row * LINE, 8, LINE);
+  });
+  const caret = (box, x) => { g.fillStyle = "#000"; g.fillRect(box.x + 1 + x, box.y + 1, 1, 13); };
+
+  const paint = {
+    off() {},
+    blank() {},
+    memory({ memory }) { text(`${String(memory).padStart(5, "0")} KB OK`, 0, 0); },
+    starting() { text("08192 KB OK", 0, 0); text("Starting Windows 95...", 0, 3); },
+    splash({ bar }) {
+      g.drawImage(splash, 0, 0, 640, 400, 0, 0, W, H);
+      const shift = (bar * BAR.step) % W; // the strip of color runs along the bottom
+      const to = (x, from, w) => g.drawImage(splash, from, BAR.y, w, BAR.h, x, BAR.y * 1.2, w, BAR.h * 1.2);
+      to(shift, 0, W - shift);
+      if (shift) to(0, W - shift, shift);
+    },
+    desktop(s) {
+      g.fillStyle = TEAL;
+      g.fillRect(0, 0, W, H);
+      if (!s.dialog) return;
+      const { dialog: d, name, password, ok } = BOXES;
+      g.drawImage(sheet, 0, 0, d.w, d.h, d.x, d.y, d.w, d.h);
+      if (s.okDown) g.drawImage(sheet, 464, 0, ok.w, ok.h, ok.x, ok.y, ok.w, ok.h);
+      const typed = NAME_STOPS[Math.min(s.name, NAME_LENGTH)];
+      if (typed) g.drawImage(sheet, 464, 40, typed, 13, name.x + 1, name.y + 1, typed, 13);
+      for (let i = 0; i < s.stars; i += 1) g.drawImage(sheet, 464, 60, STAR, 13, password.x + 1 + i * STAR, password.y + 1, STAR, 13);
+      if (s.caret === "name") caret(name, typed);
+      if (s.caret === "password") caret(password, s.stars * STAR);
+    },
+  };
+
+  let last = null;
+  const draw = ({ pointer, ...state }) => {
+    const key = JSON.stringify(state);
     if (key === last) return;
     last = key;
-    g.globalAlpha = 1;
-    g.fillStyle = lines ? "#0a0d0b" : "#030303";
-    g.fillRect(0, 0, 640, 480);
-    g.fillStyle = "#c8ffd8";
-    g.font = "26px 'Courier New', monospace";
-    LINES.slice(0, lines).forEach((l, i) => g.fillText(l, 44, 80 + i * 36));
-    g.globalAlpha = teal;
-    g.fillStyle = LOGIN_TEAL;
-    g.fillRect(0, 0, 640, 480);
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, W, H);
+    paint[state.mode](state);
     texture.needsUpdate = true;
   };
-  draw({ boot: 0, zoom: 0 });
-  return { texture, draw };
+  draw({ mode: "off" });
+  return { texture, pointers, draw, dispose: () => { texture.dispose(); pointers.dispose(); } };
 }

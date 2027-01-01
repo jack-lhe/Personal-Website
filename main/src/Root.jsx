@@ -50,11 +50,6 @@ export default function Root() {
     return () => { alive = false; stop?.(); };
   }, [introOn]);
 
-  // The login stays up until the desktop has drawn underneath it.
-  useEffect(() => {
-    if (introDone && desktopDrawn) setIntroOn(false);
-  }, [introDone, desktopDrawn]);
-
   const showDesktop = useCallback(() => setDesktopOn(true), []);
   const finishIntro = useCallback(() => setIntroDone(true), []);
   const markDrawn = useCallback(() => setDesktopDrawn(true), []);
@@ -84,8 +79,9 @@ export default function Root() {
           </DesktopBoundary>
         </div>
       )}
+      {/* The sign-in stays up until the desktop has drawn underneath it, then dissolves. */}
       {introOn && (
-        <IntroShell onSceneReady={prefetchApp} onLogin={showDesktop} onDone={finishIntro} onSkip={skip} onFail={leaveIntro} />
+        <IntroShell leaving={introDone && desktopDrawn} onLeft={endIntro} onSceneReady={prefetchApp} onLogin={showDesktop} onDone={finishIntro} onSkip={skip} onFail={leaveIntro} />
       )}
     </>
   );

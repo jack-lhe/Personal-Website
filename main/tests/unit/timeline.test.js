@@ -1,8 +1,8 @@
 import { timelineAt, advance, coverDistance } from "../../src/intro/timeline.js";
 
 test("phases", () => {
-  expect([0, 1499, 1500, 2700, 4900, 7200, 99999].map((t) => timelineAt(t).phase))
-    .toEqual(["hand", "hand", "boot", "zoom", "login", "done", "done"]);
+  expect([0, 1499, 1500, 2700, 4900, 8799, 8800, 99999].map((t) => timelineAt(t).phase))
+    .toEqual(["hand", "hand", "boot", "zoom", "login", "login", "done", "done"]);
 });
 test("key goes down once the hand arrives", () => {
   expect(timelineAt(899).pressed).toBe(false);
