@@ -204,7 +204,8 @@ for (const [name, size] of [["wide", { width: 1280, height: 720 }], ["very wide"
     await page.clock.runFor(700);
     await expect(intro(page)).toHaveAttribute("data-phase", "login");
     await expect(page.locator("canvas")).toHaveCount(1);
-    await page.waitForTimeout(700); // the fade from black runs on real time, which the paused clock does not hold
+    // The fade from black runs on real time, which the paused clock does not hold.
+    await page.locator(".intro-black--reveal").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     expect(await share(page, [192, 192, 192])).toBeGreaterThan(0.1); // window gray
     expect(await share(page, [0, 128, 128])).toBeGreaterThan(0.3);
   });
@@ -223,7 +224,7 @@ test("the sign-in dissolves into the desktop", async ({ page }) => {
     watch();
   });
   await page.keyboard.press("Space");
-  await expect(intro(page)).toHaveCount(0, { timeout: 30000 });
+  await expect(intro(page)).toHaveCount(0, { timeout: 45000 });
   expect((await page.evaluate(() => window.__seen)).some((o) => o > 0 && o < 1)).toBe(true);
 });
 

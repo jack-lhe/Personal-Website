@@ -38,6 +38,7 @@ void main() {
   c *= 1.0 + 0.035 * dot(c, c) * 2.0; // picture bows out a little less than the glass
   vec2 p = c / max(spread, vec2(0.0001)) + 0.5;
   vec2 soft = max(fwidth(p), vec2(0.0015));
+  soft.y = max(soft.y, 0.45 * smoothstep(1.0, 0.1, spread.y)); // while it opens, the picture has no sharp edge
   vec2 edge = smoothstep(vec2(0.0), soft, p) * smoothstep(vec2(0.0), soft, 1.0 - p);
 
   // The three beams meet exactly in the middle and drift apart slightly at the sides.
@@ -55,7 +56,7 @@ void main() {
 
   // Light scattered inside the glass: a wide blur read from the small copies of the picture.
   vec3 halo = textureLod(map, p, 3.5).rgb * 0.6 + textureLod(map, p, 5.5).rgb * 0.4;
-  col = col * 0.94 + halo * 0.075 + haze * vec3(0.80, 0.92, 1.0);
+  col = col * 0.94 + halo * 0.045 + haze * vec3(0.80, 0.92, 1.0);
 
   // Scan lines: 480 of them, a little brighter in their middle.
   float line = p.y * 480.0;
@@ -72,13 +73,14 @@ void main() {
   float hum = 1.0 + 0.012 * sin(6.28318 * (vUv.y + roll));
   vec3 lit = col * gain * falloff * hum * edge.x * edge.y;
 
-  // The window behind the visitor, blurred in the glass. It slides as the camera moves.
-  vec2 r = vUv - vec2(0.34, 0.69) + cameraPosition.xy * vec2(0.5, 0.25) - vec2(0.0, 0.1175);
-  r.x += r.y * 0.22 + r.y * r.y * 0.5;
-  vec2 pane = smoothstep(vec2(0.20, 0.25), vec2(0.07, 0.10), abs(r));
-  float bars = smoothstep(0.0, 0.025, abs(r.x)) * 0.5 + 0.5;
-  float sheen = pane.x * pane.y * bars + 0.16 * smoothstep(0.1, 1.1, vUv.y);
-  lit += window * sheen * (1.0 - close) * smoothstep(0.5, 0.44, abs(c.x)) * smoothstep(0.5, 0.44, abs(c.y));
+  // Switched-off glass is gray, not black, and mirrors the window behind the visitor
+  // as a broad soft patch that slides as the camera moves.
+  vec2 r = vUv - vec2(0.66, 0.74) + (cameraPosition.xy - vec2(0.0, 0.47)) * vec2(0.5, 0.3);
+  r.x += r.y * 0.25 + r.y * r.y * 0.6;
+  vec2 pane = smoothstep(vec2(0.34, 0.40), vec2(0.0, 0.02), abs(r));
+  float sheen = pane.x * pane.y + 0.10 + 0.12 * smoothstep(0.0, 1.1, vUv.y);
+  vec2 rim = smoothstep(vec2(0.5), vec2(0.455, 0.44), abs(c));
+  lit += window * sheen * (1.0 - close) * rim.x * rim.y;
 
   // Added to the dark glass underneath, whose reflections fade as the picture fills the view.
   float cover = close * 0.9 * step(0.0001, gain);
@@ -94,7 +96,7 @@ export function createTube(screen, day) {
     spread: { value: new THREE.Vector2(0, 0) },
     gain: { value: 0 },
     haze: { value: 0 },
-    window: { value: new THREE.Color(...(day ? [0.085, 0.055, 0.032] : [0.010, 0.011, 0.016])) },
+    window: { value: new THREE.Color(...(day ? [0.20, 0.155, 0.115] : [0.030, 0.031, 0.040])) },
     close: { value: 0 },
     roll: { value: 0 },
     stripes: { value: 1 },
