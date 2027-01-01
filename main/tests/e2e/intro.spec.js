@@ -1,6 +1,108 @@
 import { test, expect } from "@playwright/test";
 
-test("desktop opens", async ({ page }) => {
+const intro = (p) => p.getByTestId("intro");
+const phase = (p, name) => expect(intro(p)).toHaveAttribute("data-phase", name, { timeout: 20000 });
+const idle = (p) => phase(p, "idle");
+const desktop = (p) => expect(p.getByText("Developed by Jack He")).toBeVisible({ timeout: 25000 });
+
+test("space plays the intro and opens the desktop", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "'95 OS" })).toBeVisible();
+  await idle(page);
+  await expect(page.getByText("press any key to start")).toBeVisible();
+  await page.keyboard.press("Space");
+  await phase(page, "login");
+  await desktop(page);
+  await expect(intro(page)).toHaveCount(0, { timeout: 15000 });
+  await expect(page.locator("canvas")).toHaveCount(0);
+});
+
+test("holding a key does not restart the intro", async ({ page }) => {
+  await page.goto("/");
+  await idle(page);
+  await page.keyboard.down("Space");
+  await phase(page, "boot");
+  await page.keyboard.down("Space");
+  await expect(intro(page)).not.toHaveAttribute("data-phase", "hand");
+  await desktop(page);
+  await expect(intro(page)).toHaveCount(0, { timeout: 15000 });
+});
+
+test("clicking the computer starts the intro, clicking a prop does not", async ({ page }) => {
+  await page.goto("/");
+  await idle(page);
+  await page.mouse.click(425, 540); // the cat
+  await page.waitForTimeout(300);
+  await idle(page);
+  await page.mouse.click(640, 405); // the screen
+  await expect(intro(page)).not.toHaveAttribute("data-phase", "idle");
+});
+
+test("skip is remembered, and Show Desk brings the intro back", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("skip intro").click();
+  await desktop(page);
+  const files = [];
+  page.on("request", (r) => files.push(r.url()));
+  await page.reload();
+  await desktop(page);
+  expect(files.filter((u) => u.includes("DeskScene"))).toEqual([]);
+  await page.getByRole("button", { name: /start/i }).click();
+  await page.getByText("Show Desk").click();
+  await idle(page);
+  await page.reload();
+  await idle(page);
+});
+
+test("the keyboard can reach and use the skip box", async ({ page }) => {
+  await page.goto("/");
+  await idle(page);
+  await page.getByLabel("skip intro").focus();
+  await page.keyboard.press("Space");
+  await desktop(page);
+  await expect(intro(page)).toHaveCount(0);
+});
+
+test("skip works while the scene is still loading", async ({ page }) => {
+  await page.route(/DeskScene/, () => {}); // never answers
+  await page.goto("/");
+  await page.getByLabel("skip intro").click();
+  await desktop(page);
+});
+
+test("a failed scene opens the desktop", async ({ page }) => {
+  await page.route(/DeskScene.*\.js/, (r) => r.abort());
+  await page.goto("/");
+  await desktop(page);
+});
+
+test("a scene that never loads opens the desktop after 15 seconds", async ({ page }) => {
+  await page.clock.install();
+  await page.route(/DeskScene/, () => {});
+  await page.goto("/");
+  await expect(intro(page)).toHaveAttribute("data-phase", "loading");
+  await page.clock.fastForward(15100);
+  await desktop(page);
+});
+
+test("a lost graphics context opens the desktop", async ({ page }) => {
+  await page.goto("/");
+  await idle(page);
+  await page.evaluate(() => document.querySelector("canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
+  await desktop(page);
+});
+
+test("small windows go straight to the desktop", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.goto("/");
+  await desktop(page);
+  await expect(intro(page)).toHaveCount(0);
+});
+
+test("reduced motion still reaches the desktop", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await idle(page);
+  await page.keyboard.press("a");
+  await phase(page, "login");
+  await desktop(page);
 });

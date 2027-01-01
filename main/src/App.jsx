@@ -1950,7 +1950,7 @@ const BODIES = {
 };
 
 /* ── App + window manager ── */
-export default function App() {
+export default function App({ onShowDesk }) {
   const [wins, setWins] = useState(() => {
     const wx = Math.max(8, Math.round((window.innerWidth - APPS.welcome.width) / 2));
     const wy = Math.max(8, Math.round((window.innerHeight - TASKBAR_H - 300) / 2));
@@ -2249,6 +2249,16 @@ export default function App() {
                 </div>
               ))}
               <div style={{ height: 0, margin: "4px 3px", borderTop: "1px solid #808080", borderBottom: "1px solid #fff" }} />
+              {onShowDesk && (
+                <div onClick={onShowDesk}
+                  style={{ display: "flex", alignItems: "center", gap: 9, padding: "6px 10px",
+                    fontSize: 14, cursor: "default", userSelect: "none", color: "#000" }}
+                  onMouseEnter={e => { e.currentTarget.style.background = "#000080"; e.currentTarget.style.color = "#fff"; }}
+                  onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "#000"; }}>
+                  <img src="/assets/welcome/computer.png" alt="" style={{ width: 26, height: 26, imageRendering: "pixelated", flexShrink: 0 }} />
+                  Show Desk
+                </div>
+              )}
               <div onClick={() => window.open("https://github.com/Darkest-Teddy", "_blank")}
                 style={{ display: "flex", alignItems: "center", gap: 9, padding: "6px 10px",
                   fontSize: 14, cursor: "default", userSelect: "none", color: "#000" }}
