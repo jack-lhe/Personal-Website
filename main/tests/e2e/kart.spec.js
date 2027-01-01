@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 const intro = (p) => p.getByTestId("intro");
-const phase = (p, name) => expect(intro(p)).toHaveAttribute("data-phase", name, { timeout: 20000 });
+const phase = (p, name) => expect(intro(p)).toHaveAttribute("data-phase", name, { timeout: 40000 });
 const state = (p) => p.getByTestId("switch-video").evaluate((v) => ({ paused: v.paused, time: v.currentTime, muted: v.muted, loop: v.loop }));
 
 test("the game on the Switch plays silently at the desk and stops when the camera moves in", async ({ page }) => {

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { loadTexture } from "./loadDesk.js";
 import { BOXES, NAME_LENGTH } from "../win95.js";
 
 const ART = "/assets/desk/login/";
@@ -14,9 +15,9 @@ async function picture(file, signal) {
 
 // win95.png holds the sign-in window, pressed button, name, star, pointers and text
 // mode letters, cut from real screenshots and fonts. splash.webp is the start-up logo.
-export async function loadScreenArt(signal) {
-  const [sheet, splash] = await Promise.all([picture("win95.png", signal), picture("splash.webp", signal)]);
-  return { sheet, splash, dispose: () => { sheet.close(); splash.close(); } };
+export async function loadScreenArt(time, signal) {
+  const [sheet, splash, mirror] = await Promise.all([picture("win95.png", signal), picture("splash.webp", signal), loadTexture(`${time}_glass.webp`, signal, false)]);
+  return { sheet, splash, mirror, dispose: () => { sheet.close(); splash.close(); mirror.dispose(); mirror.image.close(); } };
 }
 
 const NAME_STOPS = [0, 5, 11, 17, 23, 26, 34, 40]; // width of the name after each letter

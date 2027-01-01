@@ -1,17 +1,23 @@
 import * as THREE from "three";
+import { SCREEN } from "./parts.js";
+
+const CURVE = 1.05; // radius of the glass in meters, as modeled
 
 const HOT = { arrow: [0, 0, 0], beam: [1, 10, 10], hourglass: [2, 10, 10] }; // column in the sheet, and the point that counts
 
 const vertexShader = `
 varying vec2 vUv;
+varying vec3 vAt;
 void main() {
   vUv = uv;
+  vAt = (modelMatrix * vec4(position, 1.0)).xyz;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
 // The picture as a color tube shows it. Every pattern fades out before it gets
 // too small to draw, so it never turns into moving stripes.
 const fragmentShader = `
+#define CURVE_RADIUS ${CURVE.toFixed(3)}
 uniform sampler2D map;
 uniform sampler2D pointers;
 uniform vec3 pointer;  // left, top, column (negative: hidden)
@@ -21,8 +27,25 @@ uniform float haze;     // glow of the empty picture while the tube warms up
 uniform float close;   // 0 from the desk, 1 when the glass fills the window
 uniform float roll;
 uniform float stripes; // 0 when the window will resize the drawing, which would turn stripes into bands
-uniform vec3 window;    // color of the room light mirrored in the glass
+uniform sampler2D mirror; // the room behind the visitor: 150 by 80 degrees of it
+uniform vec3 glassAt;
 varying vec2 vUv;
+varying vec3 vAt;
+
+// What the curved glass mirrors at this point. The glass bulges like a piece of a ball,
+// so the room looks small and bends, and it slides when the camera moves.
+vec3 mirrored() {
+  vec3 normal = normalize(vec3((vAt.xy - glassAt.xy) / CURVE_RADIUS, 1.0));
+  vec3 look = normalize(vAt - cameraPosition);
+  vec3 away = reflect(look, normal);
+  vec2 angle = vec2(atan(away.x, away.z), asin(clamp(away.y, -1.0, 1.0)));
+  vec2 at = 0.5 + (angle * 2.2 - vec2(0.30, 0.10)) / vec2(2.618, 1.396);
+  vec3 c = textureLod(mirror, clamp(vec2(at.x, 1.0 - at.y), 0.0, 1.0), 2.6).rgb;
+  float grazing = 1.0 - max(dot(-look, normal), 0.0);
+  c = c * c * 6.0;
+  c *= smoothstep(-0.25, 0.9, dot(c, vec3(0.33)));
+  return c * (0.045 + 0.955 * pow(grazing, 5.0));
+}
 
 vec3 picture(vec2 p) {
   // Sharp pixels with a soft edge one screen pixel wide.
@@ -73,14 +96,9 @@ void main() {
   float hum = 1.0 + 0.012 * sin(6.28318 * (vUv.y + roll));
   vec3 lit = col * gain * falloff * hum * edge.x * edge.y;
 
-  // Switched-off glass is gray, not black, and mirrors the window behind the visitor
-  // as a broad soft patch that slides as the camera moves.
-  vec2 r = vUv - vec2(0.66, 0.74) + (cameraPosition.xy - vec2(0.0, 0.47)) * vec2(0.5, 0.3);
-  r.x += r.y * 0.25 + r.y * r.y * 0.6;
-  vec2 pane = smoothstep(vec2(0.34, 0.40), vec2(0.0, 0.02), abs(r));
-  float sheen = pane.x * pane.y + 0.10 + 0.12 * smoothstep(0.0, 1.1, vUv.y);
+  // Switched-off glass is gray, not black, and mirrors the room behind the visitor.
   vec2 rim = smoothstep(vec2(0.5), vec2(0.455, 0.44), abs(c));
-  lit += window * sheen * (1.0 - close) * rim.x * rim.y;
+  lit += (mirrored() * 0.6 + 0.004) * (1.0 - close) * (0.35 + 0.65 * rim.x * rim.y);
 
   // Added to the dark glass underneath, whose reflections fade as the picture fills the view.
   float cover = close * 0.9 * step(0.0001, gain);
@@ -88,7 +106,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export function createTube(screen, day) {
+export function createTube(screen, mirror) {
   const uniforms = {
     map: { value: screen.texture },
     pointers: { value: screen.pointers },
@@ -96,7 +114,8 @@ export function createTube(screen, day) {
     spread: { value: new THREE.Vector2(0, 0) },
     gain: { value: 0 },
     haze: { value: 0 },
-    window: { value: new THREE.Color(...(day ? [0.20, 0.155, 0.115] : [0.030, 0.031, 0.040])) },
+mirror: { value: mirror },
+    glassAt: { value: new THREE.Vector3(...SCREEN.center) },
     close: { value: 0 },
     roll: { value: 0 },
     stripes: { value: 1 },

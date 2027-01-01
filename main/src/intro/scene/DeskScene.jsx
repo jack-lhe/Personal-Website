@@ -82,7 +82,7 @@ function useDesk(day, onFail) {
     const stop = new AbortController();
     let loaded;
     const time = day ? "day" : "night";
-    Promise.allSettled([loadDesk(time, stop.signal), loadScreenArt(stop.signal), loadArm(time, stop.signal)]).then(([d, art, arm]) => {
+    Promise.allSettled([loadDesk(time, stop.signal), loadScreenArt(time, stop.signal), loadArm(time, stop.signal)]).then(([d, art, arm]) => {
       const dispose = () => [d, art, arm].forEach((r) => r.value?.dispose());
       const failed = d.reason ?? art.reason ?? arm.reason;
       if (failed || stop.signal.aborted) { dispose(); throw failed ?? stop.signal.reason; }
@@ -94,7 +94,7 @@ function useDesk(day, onFail) {
   return desk;
 }
 
-export default function DeskScene({ getElapsed, started, frozen, reducedMotion, onReady, onStart, onFail }) {
+export default function DeskScene({ getElapsed, started, frozen, reducedMotion, onReady, onStart, onTouch, onFail }) {
   const day = useMemo(() => isDaytime(new Date()), []);
   const [tier, setTier] = useState(0);
   const desk = useDesk(day, onFail);
@@ -112,7 +112,7 @@ export default function DeskScene({ getElapsed, started, frozen, reducedMotion, 
       style={{ position: "absolute", inset: 0, pointerEvents: started ? "none" : "auto" }}
     >
       <color attach="background" args={["#000"]} />
-      {desk && <Desk parts={desk.parts} art={desk.art} day={day} getElapsed={getElapsed} still={reducedMotion} onStart={onStart} />}
+      {desk && <Desk parts={desk.parts} art={desk.art} day={day} getElapsed={getElapsed} started={started} still={reducedMotion} onStart={onStart} onTouch={onTouch} />}
       {desk && <Arm arm={desk.arm} parts={desk.parts} day={day} getElapsed={getElapsed} />}
       {desk && video && <SwitchVideo part={desk.parts.switchScreen} video={video} getElapsed={getElapsed} />}
       <CameraRig getElapsed={getElapsed} reducedMotion={reducedMotion} />

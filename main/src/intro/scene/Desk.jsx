@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
-import { KEY_TRAVEL, SHEETS, PARTS, SCREEN } from "./parts.js";
+import { useFrame, useThree } from "@react-three/fiber";
+import { SHEETS, PARTS, SCREEN } from "./parts.js";
 import { createScreen } from "./screenTexture.js";
+import Reactive from "./Reactive.jsx";
+import { keyDropAt, REACTIONS } from "./reactions.js";
 import { createTube } from "./tubeMaterial.js";
 import { addScreenGlow, setScreenGlow } from "./screenGlow.js";
 import { timelineAt } from "../timeline.js";
@@ -10,7 +12,9 @@ import { screenAt } from "../win95.js";
 import { screenLight, tubeAt } from "../tube.js";
 
 const COMPUTER = ["computer", "keyboard", "spacebar", "screen"]; // clicking any of these starts the intro
-const SCENERY = SHEETS.flatMap((s) => PARTS[s]).filter((name) => !COMPUTER.includes(name));
+const TOUCHED = Object.keys(REACTIONS);
+const WITH_OTHERS = TOUCHED.flatMap((name) => REACTIONS[name].with ?? []);
+const SCENERY = SHEETS.flatMap((s) => PARTS[s]).filter((name) => ![...COMPUTER, ...TOUCHED, ...WITH_OTHERS].includes(name));
 
 // The picture on the curved glass: the same surface, mapped straight from the front.
 function useLitScreen(glass, art, day) {
@@ -26,7 +30,7 @@ function useLitScreen(glass, art, day) {
       uv[i * 2 + 1] = (at.getY(i) - SCREEN.center[1]) / SCREEN.height + 0.5;
     }
     geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-    return { screen, geometry, tube: createTube(screen, day) };
+    return { screen, geometry, tube: createTube(screen, art.mirror) };
   }, [glass, art, day]);
   useEffect(() => () => {
     lit.screen.dispose();
@@ -38,6 +42,7 @@ function useLitScreen(glass, art, day) {
 
 // Surfaces the lit screen can brighten. Each sheet shares one material.
 const LIT_BY_SCREEN = ["room", "computer", "mug"];
+const LIT = [...PARTS.room, ...PARTS.props, ...PARTS.pc];
 
 function useGlow(parts) {
   useMemo(() => {
@@ -49,7 +54,8 @@ function useGlow(parts) {
   }, [parts]);
 }
 
-export default function Desk({ parts, art, day, getElapsed, still, onStart }) {
+export default function Desk({ parts, art, day, getElapsed, started, still, onStart, onTouch }) {
+  const gl = useThree((s) => s.gl);
   const lit = useLitScreen(parts.screen, art, day);
   useGlow(parts);
   const keyUp = useMemo(() => parts.spacebar.position.y, [parts]);
@@ -61,13 +67,18 @@ export default function Desk({ parts, art, day, getElapsed, still, onStart }) {
     lit.screen.draw(shown);
     lit.tube.update({ pointer: shown.pointer, tube: tubeAt(ms, still), zoom: now.zoom, ms, still, exact: gl.getPixelRatio() === window.devicePixelRatio });
     setScreenGlow(screenLight(ms, still));
-    parts.spacebar.position.y = keyUp - (now.pressed ? KEY_TRAVEL : 0);
+    parts.spacebar.position.y = keyUp - keyDropAt(ms);
   });
 
   return (
     <>
       {SCENERY.map((name) => <primitive key={name} object={parts[name]} />)}
-      <group onClick={(e) => { e.stopPropagation(); onStart(); }}>
+      {TOUCHED.map((name) => <Reactive key={name} name={name} parts={parts} lit={LIT.includes(name)} active={!started} still={still} onTouch={onTouch} />)}
+      <group
+        onClick={(e) => { e.stopPropagation(); onStart(); }}
+        onPointerOver={(e) => { e.stopPropagation(); gl.domElement.style.cursor = "pointer"; }}
+        onPointerOut={() => { gl.domElement.style.cursor = ""; }}
+      >
         {COMPUTER.map((name) => <primitive key={name} object={parts[name]} />)}
         <mesh geometry={lit.geometry} material={lit.tube.material} position={[0, 0, 0.0004]} />
       </group>

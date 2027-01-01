@@ -96,7 +96,7 @@ export default function IntroShell({ leaving, onLeft, onSceneReady, onLogin, onD
     <div className={`intro ${leaving ? "intro--leaving" : ""}`} onTransitionEnd={(e) => { if (leaving && e.target === e.currentTarget) onLeft(); }} data-testid="intro" data-phase={phase === "done" ? "login" : phase}>
       {Scene && (
         <SceneBoundary onFail={onFail}>
-          <Scene frozen={phase === "done"} getElapsed={getElapsed} started={started} reducedMotion={reducedMotion} onReady={ready} onStart={start} onFail={onFail} />
+          <Scene frozen={phase === "done"} getElapsed={getElapsed} started={started} reducedMotion={reducedMotion} onReady={ready} onStart={start} onTouch={sound.touch} onFail={onFail} />
         </SceneBoundary>
       )}
       <div className={`intro-black ${phase === "loading" ? "" : "intro-black--clear"}`} />
