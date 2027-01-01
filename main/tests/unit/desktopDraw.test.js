@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { DRAW, drawDesktop } from "../../src/intro/desktopDraw.js";
+import { DRAW, drawDesktop, iconTimes } from "../../src/intro/desktopDraw.js";
 
-const fake = () => ({ dataset: {}, body: new Set() });
+const fake = () => ({ dataset: {}, body: new Set(), querySelectorAll: () => [] });
 const draw = (el, done) => drawDesktop(el, { toggle: (name, on) => (on ? el.body.add(name) : el.body.delete(name)) }, done);
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -28,6 +28,17 @@ test("the steps come one after another and the whole desktop is there within a s
   vi.advanceTimersByTime(300);
   expect(done).toHaveBeenCalledTimes(1);
   expect(el.body.has("app-launching")).toBe(false);
+});
+
+test("the icons come one at a time, down the left column and then the next, before the first window", () => {
+  const at = (left, top) => ({ left, top });
+  const page = [at(10, 0), at(70, 0), at(10, 80), at(70, 80), at(10, 160), at(71, 160)]; // as the page lists them: row by row
+  const times = iconTimes(page);
+  const order = times.map((t, i) => [t, i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
+  expect(order).toEqual([0, 2, 4, 1, 3, 5]);
+  const many = iconTimes(Array.from({ length: 14 }, (_, i) => at(i < 7 ? 10 : 70, i * 80))).sort((a, b) => a - b);
+  many.slice(1).forEach((t, i) => expect(t - many[i]).toBeGreaterThanOrEqual(16)); // never two in one picture
+  expect(many.at(-1)).toBeLessThan(DRAW[4]);
 });
 
 test("leaving halfway shows everything at once", () => {

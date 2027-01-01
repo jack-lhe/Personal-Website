@@ -25,8 +25,8 @@ export const REACTIONS = {
   frameSunset: { ...stiff, kind: "rock", axis: "x", size: 0.07, sound: "wood" },
   frameDinner: { ...stiff, kind: "rock", axis: "x", size: 0.07, sound: "wood" },
   frameCat: { ...stiff, kind: "rock", axis: "x", size: 0.07, sound: "wood" },
-  mug: { ...stiff, speed: 5.2, kind: "rock", axis: "z", size: 0.055, extra: "rattle", sound: "ceramic" },
-  redbull: { ...stiff, speed: 5.6, kind: "rock", axis: "z", size: 0.06, sound: "can" },
+  mug: { ...stiff, speed: 3.2, calm: 0.15, kind: "rock", axis: "z", size: 0.1, extra: "rattle", sound: "ceramic" },
+  redbull: { ...stiff, speed: 4.2, calm: 0.17, kind: "rock", axis: "z", size: 0.085, sound: "can" },
   lamp: { ...soft, speed: 2.3, kind: "bend", axis: "x", from: "bottom", size: 0.01, switches: true, sound: "metal" },
   switch2: { ...stiff, speed: 3, kind: "rock", axis: "z", size: 0.032, turn: -0.25, with: ["switchScreen"], sound: "plastic" }, // it stands at an angle; one short side lifts and lands
   controller: { ...stiff, kind: "rock", axis: "z", size: 0.05, sound: "plastic" },

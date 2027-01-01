@@ -17,19 +17,8 @@
 [data-draw="4"] [data-part="window"] ~ [data-part="window"],
 [data-draw="4"] [data-part="task"] ~ [data-part="task"] { visibility: hidden !important; }
 
-/* The icons come one by one, in the uneven rhythm of a disk. */
-[data-draw="3"] [data-part="icons"] > * { animation: icon-comes 1ms step-end var(--after, 330ms) backwards; }
-[data-draw="3"] [data-part="icons"] > :nth-child(1) { --after: 0ms; }
-[data-draw="3"] [data-part="icons"] > :nth-child(2) { --after: 20ms; }
-[data-draw="3"] [data-part="icons"] > :nth-child(3) { --after: 40ms; }
-[data-draw="3"] [data-part="icons"] > :nth-child(4) { --after: 110ms; }
-[data-draw="3"] [data-part="icons"] > :nth-child(5) { --after: 130ms; }
-[data-draw="3"] [data-part="icons"] > :nth-child(6) { --after: 150ms; }
-[data-draw="3"] [data-part="icons"] > :nth-child(7) { --after: 170ms; }
-[data-draw="3"] [data-part="icons"] > :nth-child(8) { --after: 250ms; }
-[data-draw="3"] [data-part="icons"] > :nth-child(9) { --after: 270ms; }
-[data-draw="3"] [data-part="icons"] > :nth-child(10) { --after: 290ms; }
-[data-draw="3"] [data-part="icons"] ~ [data-part="icons"] > * { --after: 330ms; }
+/* The icons come one by one, desktopDraw.js says when. */
+[data-draw="3"] [data-part="icons"] > * { animation: icon-comes 1ms step-end var(--after, 0ms) backwards; }
 @keyframes icon-comes { from, to { visibility: hidden; } }
 
 .intro-black { position: absolute; inset: 0; background: #000; pointer-events: none; }
