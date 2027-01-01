@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
+import { setHot } from "../cursor.js";
 import { chompAt, CHOMP_TIME, createGlow, createGrowth, createReaction, heldBox, REACTIONS } from "./reactions.js";
 import { createReactiveMaterial } from "./reactiveMaterial.js";
 
@@ -85,7 +86,7 @@ export default function Reactive({ name, parts, lamp, active, still, onTouch }) 
     over.current = on;
     if (on && config.switches) lamp.prepare();
     reaction.hover(on && !still);
-    gl.domElement.style.cursor = on ? "pointer" : "";
+    setHot(gl.domElement, on);
   };
   useEffect(() => { if (!active) hover(false); }); // the pointer no longer counts once the intro plays
 

@@ -4,7 +4,12 @@
   font-display: swap;
 }
 
-.intro { position: fixed; inset: 0; z-index: 2147483000; background: #000; overflow: hidden; user-select: none; }
+.intro { position: fixed; inset: 0; z-index: 2147483000; background: #000; overflow: hidden; user-select: none;
+  --dot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='3.6' fill='%23fff3df' stroke='%23140a04' stroke-opacity='.75' stroke-width='1.4'/%3E%3C/svg%3E") 12 12, auto;
+  --dot-hot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='3.6' fill='%23ffc27a' stroke='%23140a04' stroke-opacity='.75' stroke-width='1.4'/%3E%3C/svg%3E") 12 12, pointer;
+  cursor: var(--dot); }
+.intro .is-hot { cursor: var(--dot-hot); }
+.intro--no-cursor, .intro--no-cursor .is-hot { cursor: none; }
 .intro--leaving { visibility: hidden; pointer-events: none; }
 
 /* The desktop after the sign-in: nothing but teal, then one piece after another (desktopDraw.js). */
@@ -37,21 +42,34 @@
 .intro-controls--gone { opacity: 0; }
 .intro-controls--gone > * { pointer-events: none; }
 
-.intro-prompt { border: 0; padding: 4px 16px; background: none; color: #fff3df; cursor: pointer;
+.intro-prompt { border: 0; padding: 4px 16px; background: none; color: #fff3df; cursor: var(--dot-hot);
   font: 400 clamp(15px, 1.5vw, 24px)/1.3 "Cinzel", serif; letter-spacing: .34em; text-indent: .34em; text-transform: lowercase;
   text-shadow: 0 1px 14px #000, 0 0 3px #000a; animation: intro-breathe 3.6s ease-in-out infinite; }
 .intro-prompt--hidden { visibility: hidden; }
-.intro-skip { display: flex; align-items: center; gap: 8px; padding: 4px 8px; color: #fff3dfcc; cursor: pointer;
+.intro-skip { display: flex; align-items: center; gap: 8px; padding: 4px 8px; color: #fff3dfcc; cursor: var(--dot-hot);
   font: 400 13px/1 "Cinzel", serif; letter-spacing: .16em; text-shadow: 0 1px 8px #000; }
-.intro-skip input { width: 14px; height: 14px; margin: 0; accent-color: #d9a066; cursor: pointer; }
-.intro-sound { position: absolute; right: 18px; bottom: calc(1.4vh + 2px); border: 0; padding: 6px 8px; background: none; color: #fff3dfcc; cursor: pointer;
+.intro-skip input { width: 14px; height: 14px; margin: 0; accent-color: #d9a066; cursor: inherit; }
+.intro-sound { position: absolute; right: 18px; bottom: calc(1.4vh + 2px); border: 0; padding: 6px 8px; background: none; color: #fff3dfcc; cursor: var(--dot-hot);
   font: 400 13px/1 "Cinzel", serif; letter-spacing: .16em; text-shadow: 0 1px 8px #000, 0 0 3px #000a; transition: opacity .5s; }
 .intro-sound--playing { opacity: .6; }
 /* The desktop mounts under the sign-in and restyles every button. */
-.intro .intro-sound { font-family: "Cinzel", serif !important; background: none !important; cursor: pointer !important; }
+.intro .intro-sound { font-family: "Cinzel", serif !important; background: none !important; cursor: var(--dot-hot) !important; }
 .intro .intro-sound:focus-visible { outline: 2px solid #fff3df !important; }
 .intro-sound:hover, .intro-sound:focus-visible { opacity: 1; }
 .intro-prompt:focus-visible, .intro-sound:focus-visible, .intro-skip input:focus-visible { outline: 2px solid #fff3df; outline-offset: 3px; }
+
+/* The ring around the cursor (Cursor.jsx): whole over the bare desk, four focus marks over what can be clicked. */
+.intro-cursor { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; pointer-events: none; will-change: transform; transition: opacity .25s ease-out; }
+.intro-cursor svg { display: block; transition: transform .32s cubic-bezier(.2, .9, .25, 1.15); }
+.intro-cursor circle { fill: none; stroke: #fff3df; stroke-width: 1.3; stroke-dasharray: 25 0; stroke-dashoffset: 0; opacity: .8; vector-effect: non-scaling-stroke;
+  transition: stroke-dasharray .32s cubic-bezier(.2, .8, .2, 1), stroke-dashoffset .32s cubic-bezier(.2, .8, .2, 1), stroke .2s, stroke-width .2s, opacity .2s; }
+.intro-cursor .intro-cursor-shade { stroke: #140a04; stroke-width: 3.4; opacity: .28; }
+.intro-cursor[data-state="hidden"] { opacity: 0; }
+.intro-cursor[data-state="focus"] svg { transform: scale(1.28); }
+.intro-cursor[data-state="focus"] circle { stroke-dasharray: 11 14; stroke-dashoffset: -7; }
+.intro-cursor[data-state="focus"] .intro-cursor-shade { stroke-width: 4.2; opacity: .6; }
+.intro-cursor[data-state="focus"] .intro-cursor-ring { stroke: #ffc27a; stroke-width: 1.9; opacity: 1; }
+.intro-cursor.intro-cursor--down svg { transform: scale(.82); transition-duration: .09s; }
 
 /* Reduced motion goes straight to the sign-in, so it fades in from black. */
 .intro-black--reveal { animation: intro-reveal .5s both; }
@@ -60,4 +78,4 @@
 @keyframes intro-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @keyframes intro-breathe { 0%, 100% { opacity: .95; } 50% { opacity: .62; } }
 @keyframes intro-reveal { from { opacity: 1; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .intro-prompt { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .intro-prompt { animation: none; } .intro-cursor svg, .intro-cursor circle { transition: none; } }

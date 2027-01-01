@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
+import { setHot } from "../cursor.js";
 import { SHEETS, PARTS, SCREEN } from "./parts.js";
 import { createScreen } from "./screenTexture.js";
 import Reactive from "./Reactive.jsx";
@@ -83,8 +84,8 @@ export default function Desk({ parts, lamp, art, day, getElapsed, started, still
       {TOUCHED.map((name) => <Reactive key={name} name={name} parts={parts} lamp={lamp} active={!started} still={still} onTouch={onTouch} />)}
       <group
         onClick={(e) => { e.stopPropagation(); onStart(); }}
-        onPointerOver={(e) => { e.stopPropagation(); gl.domElement.style.cursor = "pointer"; }}
-        onPointerOut={() => { gl.domElement.style.cursor = ""; }}
+        onPointerOver={(e) => { e.stopPropagation(); setHot(gl.domElement, true); }}
+        onPointerOut={() => { setHot(gl.domElement, false); }}
       >
         {COMPUTER.map((name) => <primitive key={name} object={parts[name]} />)}
         <mesh geometry={lit.geometry} material={lit.tube.material} position={[0, 0, 0.0004]} />

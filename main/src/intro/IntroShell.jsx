@@ -2,6 +2,7 @@ import React, { Component, useCallback, useEffect, useRef, useState } from "reac
 import { isStartKey } from "./rules.js";
 import { T, advance, timelineAt } from "./timeline.js";
 import { useSound } from "./useSound.js";
+import Cursor from "./Cursor.jsx";
 import "./intro.css";
 
 const LOAD_LIMIT = 15000;
@@ -111,6 +112,7 @@ export default function IntroShell({ leaving, onSceneReady, onLogin, onDone, onS
           sound {sound.muted ? "off" : "on"}
         </button>
       )}
+      <Cursor playing={started} still={reducedMotion} />
       {atLogin && reducedMotion && <div className="intro-black intro-black--reveal" />}
     </div>
   );
