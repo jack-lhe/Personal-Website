@@ -157,3 +157,23 @@ test("going back to the desk closes the desktop's audio", async ({ page }) => {
   await idle(page);
   expect(await page.evaluate(() => window.__audio.map((a) => a.state))).toEqual(["closed"]);
 });
+
+test("a missing model opens the desktop", async ({ page }) => {
+  let asked = 0;
+  await page.route(/desk\/models\/.*\.glb/, (r) => { asked += 1; r.fulfill({ status: 404 }); });
+  await page.goto("/");
+  await desktop(page);
+  expect(asked).toBeGreaterThan(0);
+});
+
+test("skipping while the models load cancels the downloads", async ({ page }) => {
+  const cancelled = [];
+  page.on("requestfailed", (r) => cancelled.push(r.url()));
+  const asked = page.waitForRequest(/pc\.glb/);
+  await page.route(/desk\/models\//, () => {}); // never answers
+  await page.goto("/");
+  await asked;
+  await page.getByLabel("skip intro").click();
+  await desktop(page);
+  await expect.poll(() => cancelled.some((u) => u.includes("pc.glb"))).toBe(true);
+});

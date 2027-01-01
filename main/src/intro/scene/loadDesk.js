@@ -1,0 +1,61 @@
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { SHEETS, PARTS } from "./parts.js";
+
+const BASE = "/assets/desk/models/";
+
+async function get(file, signal) {
+  const res = await fetch(BASE + file, { signal });
+  if (!res.ok) throw new Error(`${file}: ${res.status}`);
+  return res;
+}
+
+async function loadTexture(file, signal) {
+  const blob = await (await get(file, signal)).blob();
+  // Decoded off the main thread, already turned the way glTF expects.
+  const image = await createImageBitmap(blob, { colorSpaceConversion: "none" });
+  const texture = new THREE.Texture(image);
+  texture.flipY = false;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+async function loadSheet(sheet, time, signal) {
+  const [model, map] = await Promise.all([
+    get(`${sheet}.glb`, signal).then((r) => r.arrayBuffer())
+      .then((data) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, "")),
+    loadTexture(`${time}_${sheet}.webp`, signal),
+  ]);
+  // The light is in the texture, so the browser only has to show it.
+  const material = new THREE.MeshBasicMaterial({ map, toneMapped: false });
+  const parts = PARTS[sheet].map((name) => {
+    const object = model.scene.getObjectByName(name);
+    if (!object) throw new Error(`${sheet}.glb has no ${name}`);
+    object.updateWorldMatrix(true, true);
+    object.traverse((o) => { if (o.isMesh) { o.material.dispose(); o.material = material; } });
+    return [name, object];
+  });
+  const dispose = () => {
+    map.dispose();
+    map.image.close();
+    material.dispose();
+    model.scene.traverse((o) => o.geometry?.dispose());
+  };
+  return { parts, dispose };
+}
+
+// All parts by name. Aborting the signal cancels whatever is still downloading.
+export async function loadDesk(time, signal) {
+  const results = await Promise.allSettled(SHEETS.map((s) => loadSheet(s, time, signal)));
+  const sheets = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
+  const dispose = () => sheets.forEach((s) => s.dispose());
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed || signal.aborted) {
+    dispose();
+    throw failed?.reason ?? signal.reason;
+  }
+  return { parts: Object.fromEntries(sheets.flatMap((s) => s.parts)), dispose };
+}

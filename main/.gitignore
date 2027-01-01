@@ -9,3 +9,6 @@ test-results
 
 # Personal photos for the desk frames: kept local until approved
 public/assets/desk/photos
+
+# Baked textures that show the personal photos: kept local until approved
+public/assets/desk/models/*_wall.webp

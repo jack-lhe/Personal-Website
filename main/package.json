@@ -13,7 +13,6 @@
     "fps": "node scripts/fps.mjs"
   },
   "dependencies": {
-    "@react-three/drei": "9.122",
     "@react-three/fiber": "8.18",
     "@supabase/supabase-js": "^2.110.0",
     "@vitejs/plugin-react": "^4.3.4",

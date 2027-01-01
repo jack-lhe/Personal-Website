@@ -1,47 +1,82 @@
-import React, { useRef } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
+import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { LAYOUT } from "./layout.js";
+import { TOUCH } from "./parts.js";
 import { T } from "../timeline.js";
 
-const [KX, KY, KZ] = LAYOUT.keyboard.position;
-const TOUCH = [KX + 0.02, KY + LAYOUT.keyboard.size[1] / 2 + 0.008, KZ + 0.045]; // fingertip on the spacebar
-const AWAY = [0.16, -0.12, 0.75]; // added to TOUCH: below and behind the camera's view
+const AWAY = [0.3, -0.2, 0.62]; // added to TOUCH: below and behind the camera's view
+const TAP = 110; // ms the finger takes to go down or up
+const KEY_TRAVEL = 0.003;
+const clamp = (t) => Math.min(1, Math.max(0, t));
 const smooth = (t) => t * t * (3 - 2 * t);
 
-// 0 = out of view, 1 = finger on the key.
-export function reachAt(ms) {
-  if (ms <= 0 || ms >= T.handEnd) return 0;
-  if (ms < T.press) return smooth(ms / T.press);
-  if (ms < T.release) return 1;
-  return 1 - smooth((ms - T.release) / (T.handEnd - T.release));
+// reach: 0 = out of view, 1 = over the key. lift: 1 = finger raised, 0 = finger down.
+export function handAt(ms) {
+  if (ms <= 0 || ms >= T.handEnd) return { reach: 0, lift: 1 };
+  const arrive = T.press - TAP * 1.6;
+  const reach = ms < T.press ? smooth(clamp(ms / arrive)) : 1 - smooth(clamp((ms - T.release - TAP * 0.5) / (T.handEnd - T.release - TAP * 0.5)));
+  const lift = ms < T.press ? 1 - smooth(clamp((ms - T.press + TAP) / TAP)) : smooth(clamp((ms - T.release) / TAP));
+  return { reach, lift };
 }
 
-export default function Hand({ getElapsed }) {
+// A soft dark spot, since the light baked into the desk does not know about the hand.
+function useShadow() {
+  const shadow = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const g = canvas.getContext("2d");
+    const spot = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    spot.addColorStop(0, "rgba(20,8,2,.75)");
+    spot.addColorStop(0.5, "rgba(20,8,2,.38)");
+    spot.addColorStop(1, "rgba(20,8,2,0)");
+    g.fillStyle = spot;
+    g.fillRect(0, 0, 128, 128);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return map;
+  }, []);
+  useEffect(() => () => shadow.dispose(), [shadow]);
+  return shadow;
+}
+
+export default function Hand({ model, getElapsed }) {
   const group = useRef();
+  const shade = useRef();
+  const shadow = useShadow();
+  const warmUp = useRef(2);
+  const mesh = useMemo(() => {
+    let found;
+    model.traverse((o) => { if (o.isMesh) { found = o; o.frustumCulled = false; } });
+    return found;
+  }, [model]);
+
   useFrame(() => {
-    const ms = getElapsed();
-    const reach = reachAt(ms);
+    const { reach, lift } = handAt(getElapsed());
     const away = 1 - reach;
-    const dip = ms >= T.press && ms < T.release ? -0.003 : 0;
-    group.current.visible = reach > 0;
-    group.current.position.set(TOUCH[0] + AWAY[0] * away, TOUCH[1] + AWAY[1] * away + dip + Math.sin(reach * Math.PI) * 0.05, TOUCH[2] + AWAY[2] * away);
+    // Drawn twice while the page is still black, so the graphics card has it ready
+    // and the first real frame does not stutter.
+    const warming = warmUp.current > 0;
+    if (warming) warmUp.current -= 1;
+    group.current.visible = reach > 0 || warming;
+    shade.current.visible = reach > 0 || warming;
+    if (!reach && !warming) return;
+    mesh.morphTargetInfluences[0] = lift;
+    group.current.position.set(
+      TOUCH[0] + AWAY[0] * away,
+      TOUCH[1] + AWAY[1] * away - (1 - lift) * KEY_TRAVEL + Math.sin(reach * Math.PI) * 0.05,
+      TOUCH[2] + AWAY[2] * away,
+    );
+    shade.current.material.opacity = reach ** 3;
+    shade.current.position.x = TOUCH[0] + 0.03 + away * 0.2;
   });
+
   return (
-    <group ref={group} visible={false}>
-      <group rotation={[0.25, 0.25, 0]}>
-        <mesh position={[0, 0.008, 0.035]}>
-          <boxGeometry args={[0.018, 0.016, 0.07]} />
-          <meshStandardMaterial color="#d9a27e" roughness={0.7} />
-        </mesh>
-        <mesh position={[0.02, 0.014, 0.11]}>
-          <boxGeometry args={[0.085, 0.028, 0.1]} />
-          <meshStandardMaterial color="#d9a27e" roughness={0.7} />
-        </mesh>
-        <mesh position={[0.02, 0.014, 0.34]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.048, 0.06, 0.38, 20]} />
-          <meshStandardMaterial color="#1f2a44" roughness={1} />
-        </mesh>
-      </group>
-    </group>
+    <>
+      <mesh ref={shade} visible={false} position={[TOUCH[0], TOUCH[1] + 0.0015, TOUCH[2] - 0.015]} rotation={[-Math.PI / 2 + 0.055, 0, 0]}>
+        <planeGeometry args={[0.24, 0.13]} />
+        <meshBasicMaterial map={shadow} transparent depthWrite={false} toneMapped={false} />
+      </mesh>
+      <group ref={group} visible={false}><primitive object={model} /></group>
+    </>
   );
 }
