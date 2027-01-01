@@ -1,7 +1,7 @@
 // The whole intro as a function of time since the key press. Everything that
 // moves reads from here, so timing can be changed and tested in one place.
 // reducedStart is where reduced motion begins: the form is already filled in.
-export const T = { press: 900, release: 1100, handEnd: 1500, bootStart: 1500, zoomStart: 2700, loginStart: 4900, done: 8800, reducedStart: 7250 };
+export const T = { press: 1250, release: 1400, handEnd: 2350, bootStart: 1500, zoomStart: 2700, loginStart: 4900, done: 8800, reducedStart: 7250 };
 
 const MAX_STEP = 100;
 const span = (ms, from, to) => Math.min(1, Math.max(0, (ms - from) / (to - from)));

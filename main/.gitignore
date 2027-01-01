@@ -12,3 +12,5 @@ public/assets/desk/photos
 
 # Baked textures that show the personal photos: kept local until approved
 public/assets/desk/models/*_wall.webp
+# Nintendo footage for the Switch screen: kept local until approved (the still picture is used without it)
+public/assets/desk/video

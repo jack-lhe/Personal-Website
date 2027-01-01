@@ -2,16 +2,19 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import Desk from "./Desk.jsx";
-import Hand from "./Hand.jsx";
+import Arm from "./Arm.jsx";
 import { CAMERA, SCREEN } from "./parts.js";
 import { timelineAt } from "../timeline.js";
 import { screenView } from "../tube.js";
 import { createGovernor, pixelRatioFor } from "../frameGovernor.js";
 import { isDaytime } from "../../dayNight.js";
+import SwitchVideo from "./SwitchVideo.jsx";
+import { loadArm } from "./loadArm.js";
 import { loadDesk } from "./loadDesk.js";
 import { loadScreenArt } from "./screenTexture.js";
 
 const DRIFT = 0.02; // meters the camera follows the mouse
+const EXPOSURE = 2 ** 0.55; // as in the Blender scene; only the arm is developed live
 const FIT_ASPECT = 1.6; // narrower windows step back so the desk still fits
 
 const screenCenter = new THREE.Vector3(...SCREEN.center);
@@ -78,11 +81,12 @@ function useDesk(day, onFail) {
   useEffect(() => {
     const stop = new AbortController();
     let loaded;
-    Promise.allSettled([loadDesk(day ? "day" : "night", stop.signal), loadScreenArt(stop.signal)]).then(([d, art]) => {
-      const dispose = () => [d, art].forEach((r) => r.value?.dispose());
-      const failed = d.reason ?? art.reason;
+    const time = day ? "day" : "night";
+    Promise.allSettled([loadDesk(time, stop.signal), loadScreenArt(stop.signal), loadArm(time, stop.signal)]).then(([d, art, arm]) => {
+      const dispose = () => [d, art, arm].forEach((r) => r.value?.dispose());
+      const failed = d.reason ?? art.reason ?? arm.reason;
       if (failed || stop.signal.aborted) { dispose(); throw failed ?? stop.signal.reason; }
-      loaded = { parts: d.value.parts, art: art.value, dispose };
+      loaded = { parts: d.value.parts, art: art.value, arm: arm.value, dispose };
       setDesk(loaded);
     }).catch(() => { if (!stop.signal.aborted) onFail(); });
     return () => { stop.abort(); loaded?.dispose(); };
@@ -94,21 +98,27 @@ export default function DeskScene({ getElapsed, started, frozen, reducedMotion, 
   const day = useMemo(() => isDaytime(new Date()), []);
   const [tier, setTier] = useState(0);
   const desk = useDesk(day, onFail);
+  const [video, setVideo] = useState(null);
   const [governor] = useState(() => createGovernor(setTier));
   return (
+    <>
+    {!reducedMotion && <video ref={setVideo} data-testid="switch-video" src="/assets/desk/video/kart.mp4" muted loop playsInline preload="auto" hidden aria-hidden="true" />}
     <Canvas
       frameloop={frozen ? "never" : "always"} // the desktop needs the time more
       dpr={pixelRatioFor(tier)}
       camera={{ fov: CAMERA.fov, near: 0.02, far: 10, position: CAMERA.position }}
-      gl={{ antialias: true, powerPreference: "high-performance" }}
+      shadows="percentage"
+      gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.AgXToneMapping, toneMappingExposure: EXPOSURE }}
       style={{ position: "absolute", inset: 0, pointerEvents: started ? "none" : "auto" }}
     >
       <color attach="background" args={["#000"]} />
       {desk && <Desk parts={desk.parts} art={desk.art} day={day} getElapsed={getElapsed} still={reducedMotion} onStart={onStart} />}
-      {desk && <Hand model={desk.parts.hand} getElapsed={getElapsed} />}
+      {desk && <Arm arm={desk.arm} parts={desk.parts} day={day} getElapsed={getElapsed} />}
+      {desk && video && <SwitchVideo part={desk.parts.switchScreen} video={video} getElapsed={getElapsed} />}
       <CameraRig getElapsed={getElapsed} reducedMotion={reducedMotion} />
       {!started && <FrameGuard governor={governor} />}
       <Lifecycle loaded={Boolean(desk)} onReady={onReady} onFail={onFail} />
     </Canvas>
+    </>
   );
 }

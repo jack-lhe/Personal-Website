@@ -60,6 +60,9 @@ try {
   await page.keyboard.press("Space");
   await phase("login");
   await report("hand, boot and zoom");
+  await record();
+  await page.waitForSelector("[data-testid=intro]", { state: "detached", timeout: 20000 });
+  await report("sign-in and handoff to the desktop");
 } finally {
   await browser.close();
   server.httpServer.close();

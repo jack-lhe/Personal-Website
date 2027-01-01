@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { SHEETS, PARTS, SCREEN } from "./parts.js";
+import { KEY_TRAVEL, SHEETS, PARTS, SCREEN } from "./parts.js";
 import { createScreen } from "./screenTexture.js";
 import { createTube } from "./tubeMaterial.js";
 import { addScreenGlow, setScreenGlow } from "./screenGlow.js";
@@ -9,9 +9,8 @@ import { timelineAt } from "../timeline.js";
 import { screenAt } from "../win95.js";
 import { screenLight, tubeAt } from "../tube.js";
 
-const KEY_TRAVEL = 0.003;
 const COMPUTER = ["computer", "keyboard", "spacebar", "screen"]; // clicking any of these starts the intro
-const SCENERY = SHEETS.flatMap((s) => PARTS[s]).filter((name) => !COMPUTER.includes(name) && name !== "hand");
+const SCENERY = SHEETS.flatMap((s) => PARTS[s]).filter((name) => !COMPUTER.includes(name));
 
 // The picture on the curved glass: the same surface, mapped straight from the front.
 function useLitScreen(glass, art, day) {

@@ -5,28 +5,33 @@ import { SHEETS, PARTS } from "./parts.js";
 
 const BASE = "/assets/desk/models/";
 
-async function get(file, signal) {
+export async function get(file, signal) {
   const res = await fetch(BASE + file, { signal });
   if (!res.ok) throw new Error(`${file}: ${res.status}`);
   return res;
 }
 
-async function loadTexture(file, signal) {
+// color: pictures are stored in sRGB; surface detail maps are plain numbers.
+export async function loadTexture(file, signal, color = true) {
   const blob = await (await get(file, signal)).blob();
   // Decoded off the main thread, already turned the way glTF expects.
   const image = await createImageBitmap(blob, { colorSpaceConversion: "none" });
   const texture = new THREE.Texture(image);
   texture.flipY = false;
-  texture.colorSpace = THREE.SRGBColorSpace;
+  if (color) texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   texture.needsUpdate = true;
   return texture;
 }
 
+export async function loadModel(file, signal) {
+  const data = await (await get(file, signal)).arrayBuffer();
+  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, "");
+}
+
 async function loadSheet(sheet, time, signal) {
   const [model, map] = await Promise.all([
-    get(`${sheet}.glb`, signal).then((r) => r.arrayBuffer())
-      .then((data) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, "")),
+    loadModel(`${sheet}.glb`, signal),
     loadTexture(`${time}_${sheet}.webp`, signal),
   ]);
   // The light is in the texture, so the browser only has to show it.

@@ -5,9 +5,9 @@ test("phases", () => {
     .toEqual(["hand", "hand", "boot", "zoom", "login", "login", "done", "done"]);
 });
 test("key goes down once the hand arrives", () => {
-  expect(timelineAt(899).pressed).toBe(false);
-  expect(timelineAt(900).pressed).toBe(true);
-  expect(timelineAt(1500).pressed).toBe(false);
+  expect(timelineAt(1249).pressed).toBe(false);
+  expect(timelineAt(1250).pressed).toBe(true);
+  expect(timelineAt(1400).pressed).toBe(false);
 });
 test("zoom is complete before login and never goes backward", () => {
   expect(timelineAt(2700).zoom).toBe(0);
