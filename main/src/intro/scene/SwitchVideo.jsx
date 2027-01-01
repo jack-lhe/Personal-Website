@@ -2,10 +2,12 @@ import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { timelineAt } from "../timeline.js";
+import { placeSwitchLight, setSwitchLight, switchLight } from "./switchLight.js";
 
 // The game running on the Switch. The still picture baked into the model stays until the
 // video has a frame to show, and comes back if the video cannot be loaded.
-const LEVEL = { day: 0.8, night: 0.64 }; // as bright as a real screen in this room, and never brighter than the computer
+const LEVEL = { day: 0.76, night: 0.62 }; // as bright as a real screen in this room, and never brighter than the computer
+const VEIL = { day: [0.0125, 0.0095, 0.0068], night: [0.0012, 0.0012, 0.0018] }; // the room in the glass: black is never quite black
 
 export default function SwitchVideo({ part, video, day, getElapsed }) {
   const mesh = useMemo(() => {
@@ -24,6 +26,12 @@ export default function SwitchVideo({ part, video, day, getElapsed }) {
     map.anisotropy = 8;
     const material = new THREE.MeshBasicMaterial({ map, toneMapped: false });
     material.color.setScalar(LEVEL[day ? "day" : "night"] ** 2.2);
+    material.onBeforeCompile = (shader) => {
+      const veil = VEIL[day ? "day" : "night"].map((v) => v.toFixed(5)).join(", ");
+      shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `#include <opaque_fragment>
+      gl_FragColor.rgb += vec3(${veil}) * (0.75 + 0.5 * vMapUv.y);`);
+    };
+    placeSwitchLight(mesh);
     const show = () => { mesh.geometry = geometry; mesh.material = material; };
     if (video.readyState >= 2) show();
     else video.addEventListener("loadeddata", show, { once: true });
@@ -31,6 +39,7 @@ export default function SwitchVideo({ part, video, day, getElapsed }) {
     return () => {
       video.removeEventListener("loadeddata", show);
       video.pause();
+      setSwitchLight([0, 0, 0], day);
       Object.assign(mesh, still);
       geometry.dispose();
       map.dispose();
@@ -39,6 +48,7 @@ export default function SwitchVideo({ part, video, day, getElapsed }) {
   }, [mesh, video, day]);
 
   useFrame(() => {
+    if (!video.paused && video.readyState >= 2) setSwitchLight(switchLight(video.currentTime, day), day);
     if (!video.paused && timelineAt(getElapsed()).zoom > 0.35) video.pause(); // out of sight from here
   });
   return null;

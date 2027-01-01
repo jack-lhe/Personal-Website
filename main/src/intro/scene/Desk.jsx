@@ -7,6 +7,7 @@ import Reactive from "./Reactive.jsx";
 import { keyDropAt, REACTIONS } from "./reactions.js";
 import { createTube } from "./tubeMaterial.js";
 import { addScreenGlow, setScreenGlow } from "./screenGlow.js";
+import { addSwitchLight } from "./switchLight.js";
 import { timelineAt } from "../timeline.js";
 import { screenAt } from "../win95.js";
 import { powerAt, screenLight, tubeAt } from "../tube.js";
@@ -43,6 +44,7 @@ function useLitScreen(glass, art, day) {
 
 // Surfaces the lit screen can brighten. Each sheet shares one material.
 const LIT_BY_SCREEN = ["room", "computer", "mug"];
+const LIT_BY_SWITCH = ["room", "mug"];
 
 function useGlow(parts) {
   useMemo(() => {
@@ -50,6 +52,7 @@ function useGlow(parts) {
       let material;
       parts[name].traverse((o) => { if (o.isMesh) material = o.material; });
       addScreenGlow(material);
+      if (LIT_BY_SWITCH.includes(name)) addSwitchLight(material);
     });
   }, [parts]);
 }
