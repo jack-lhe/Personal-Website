@@ -5,7 +5,17 @@
 }
 
 .intro { position: fixed; inset: 0; z-index: 2147483000; background: #000; overflow: hidden; user-select: none; }
-.intro--leaving { opacity: 0; transition: opacity .4s ease-in-out; }
+.intro--leaving { visibility: hidden; pointer-events: none; }
+
+/* The desktop after the sign-in: nothing but teal, then one piece after another (desktopDraw.js). */
+[data-draw] { isolation: isolate; background: #008080; }
+[data-draw] [data-part="desktop"] > :not([data-part]),
+[data-draw="0"] [data-part="wallpaper"],
+:is([data-draw="0"], [data-draw="1"]) [data-part="taskbar"],
+:is([data-draw="0"], [data-draw="1"], [data-draw="2"]) [data-part="icons"],
+:is([data-draw="0"], [data-draw="1"], [data-draw="2"], [data-draw="3"]) [data-part="window"],
+[data-draw="4"] [data-part="window"] ~ [data-part="window"] { visibility: hidden !important; }
+
 .intro-black { position: absolute; inset: 0; background: #000; pointer-events: none; }
 .intro-black--clear { opacity: 0; transition: opacity 2s ease-out; }
 

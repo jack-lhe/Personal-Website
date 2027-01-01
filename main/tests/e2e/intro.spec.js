@@ -213,21 +213,33 @@ for (const [name, size] of [["wide", { width: 1280, height: 720 }], ["very wide"
   });
 }
 
-test("the sign-in dissolves into the desktop", async ({ page }) => {
+test("the desktop draws itself piece by piece, as Windows 95 did, and nothing is ever see-through", async ({ page }) => {
   await page.goto("/");
   await idle(page);
   await page.evaluate(() => {
     window.__seen = [];
+    const shown = (el) => Boolean(el) && getComputedStyle(el).visibility === "visible";
     const watch = () => {
-      const el = document.querySelector("[data-testid=intro]");
-      if (el) window.__seen.push(Number(getComputedStyle(el).opacity));
-      if (el) requestAnimationFrame(watch);
+      const intro = document.querySelector("[data-testid=intro]");
+      const parts = ["wallpaper", "taskbar", "icons", "window"].filter((n) => shown(document.querySelector(`[data-part=${n}]`)));
+      const windows = [...document.querySelectorAll("[data-part=window]")].filter(shown).length;
+      window.__seen.push({ intro: shown(intro), opacity: intro ? Number(getComputedStyle(intro).opacity) : 1, parts, windows, busy: document.body.classList.contains("app-launching") });
+      if (intro) requestAnimationFrame(watch);
     };
     watch();
   });
   await page.keyboard.press("Space");
   await expect(intro(page)).toHaveCount(0, { timeout: 45000 });
-  expect((await page.evaluate(() => window.__seen)).some((o) => o > 0 && o < 1)).toBe(true);
+  const seen = await page.evaluate(() => window.__seen);
+  expect(seen.every((s) => s.opacity === 1)).toBe(true);
+  const after = seen.filter((s) => !s.intro); // the sign-in is gone at once
+  const steps = [...new Set(after.map((s) => s.parts.join(" ")))];
+  expect(steps[0]).toBe(""); // plain teal
+  expect(steps.at(-1)).toBe("wallpaper taskbar icons window");
+  expect(steps.length).toBeGreaterThan(3);
+  expect(after.find((s) => s.windows > 0).windows).toBe(1); // the windows open one after another
+  expect(after[0].busy).toBe(true); // the hourglass stays until all is there
+  await expect(page.locator("body")).not.toHaveClass(/app-launching/);
 });
 
 test("a missing sign-in picture opens the desktop", async ({ page }) => {

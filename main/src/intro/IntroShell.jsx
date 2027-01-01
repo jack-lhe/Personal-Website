@@ -5,7 +5,6 @@ import { useSound } from "./useSound.js";
 import "./intro.css";
 
 const LOAD_LIMIT = 15000;
-const DISSOLVE_LIMIT = 1500; // in case the browser never reports the end of the dissolve
 
 class SceneBoundary extends Component {
   state = { failed: false };
@@ -14,7 +13,7 @@ class SceneBoundary extends Component {
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-export default function IntroShell({ leaving, onLeft, onSceneReady, onLogin, onDone, onSkip, onFail }) {
+export default function IntroShell({ leaving, onSceneReady, onLogin, onDone, onSkip, onFail }) {
   const [phase, setPhase] = useState("loading");
   const [Scene, setScene] = useState(null);
   const [reducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -86,14 +85,8 @@ export default function IntroShell({ leaving, onLeft, onSceneReady, onLogin, onD
   useEffect(() => { if (atLogin) onLogin(); }, [atLogin, onLogin]);
   useEffect(() => { if (phase === "done") { finishSound(); onDone(); } }, [phase, onDone, finishSound]);
 
-  useEffect(() => {
-    if (!leaving) return undefined;
-    const timer = setTimeout(onLeft, DISSOLVE_LIMIT);
-    return () => clearTimeout(timer);
-  }, [leaving, onLeft]);
-
   return (
-    <div className={`intro ${leaving ? "intro--leaving" : ""}`} onTransitionEnd={(e) => { if (leaving && e.target === e.currentTarget) onLeft(); }} data-testid="intro" data-phase={phase === "done" ? "login" : phase}>
+    <div className={`intro ${leaving ? "intro--leaving" : ""}`} data-testid="intro" data-phase={phase === "done" ? "login" : phase}>
       {Scene && (
         <SceneBoundary onFail={onFail}>
           <Scene frozen={phase === "done"} getElapsed={getElapsed} started={started} reducedMotion={reducedMotion} onReady={ready} onStart={start} onTouch={sound.touch} onFail={onFail} />

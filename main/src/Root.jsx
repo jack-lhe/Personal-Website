@@ -1,5 +1,6 @@
-import React, { Component, Suspense, lazy, useCallback, useEffect, useState } from "react";
+import React, { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import IntroShell from "./intro/IntroShell.jsx";
+import { drawDesktop } from "./intro/desktopDraw.js";
 import { readEnvironment, shouldShowIntro } from "./intro/rules.js";
 import { setSkip } from "./intro/skipPref.js";
 
@@ -56,7 +57,8 @@ export default function Root() {
   const leaveIntro = useCallback(() => { setDesktopOn(true); setIntroOn(false); }, []);
   const endIntro = useCallback(() => setIntroOn(false), []);
   // React 18 has no `inert` prop. Keeps Tab out of the windows under the login.
-  const lockDesktop = useCallback((el) => { if (el) el.inert = introOn; }, [introOn]);
+  const desktop = useRef(null);
+  const lockDesktop = useCallback((el) => { desktop.current = el; if (el) el.inert = introOn; }, [introOn]);
   const skip = useCallback(() => { setSkip(true); leaveIntro(); }, [leaveIntro]);
   const showDesk = useCallback(() => {
     setSkip(false);
@@ -65,6 +67,9 @@ export default function Root() {
     setDesktopOn(false);
     setIntroOn(true);
   }, []);
+
+  const leaving = introOn && introDone && desktopDrawn;
+  useLayoutEffect(() => (leaving ? drawDesktop(desktop.current, document.body.classList, endIntro) : undefined), [leaving, endIntro]);
 
   const canShowDesk = shouldShowIntro({ ...env, skip: false });
   return (
@@ -79,9 +84,9 @@ export default function Root() {
           </DesktopBoundary>
         </div>
       )}
-      {/* The sign-in stays up until the desktop has drawn underneath it, then dissolves. */}
+      {/* The sign-in stays up until the desktop is ready underneath it, which then draws itself. */}
       {introOn && (
-        <IntroShell leaving={introDone && desktopDrawn} onLeft={endIntro} onSceneReady={prefetchApp} onLogin={showDesktop} onDone={finishIntro} onSkip={skip} onFail={leaveIntro} />
+        <IntroShell leaving={leaving} onSceneReady={prefetchApp} onLogin={showDesktop} onDone={finishIntro} onSkip={skip} onFail={leaveIntro} />
       )}
     </>
   );

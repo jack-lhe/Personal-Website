@@ -611,6 +611,7 @@ function Win95Window({ id, win, active, onFocus, onClose, onMin, onMax, onMove, 
 
   return (
     <Win
+      data-part="window"
       ref={winRef}
       style={style}
       $clip={!isProject}
@@ -2195,11 +2196,11 @@ export default function App({ onShowDesk }) {
     <ThemeProvider theme={theme}>
       <ModalContext.Provider value={modalCtx}>
       <GlobalStyles />
-      <Wallpaper ref={wallpaperRef} src={getWallpaperSrc()} autoPlay loop muted playsInline />
+      <Wallpaper data-part="wallpaper" ref={wallpaperRef} src={getWallpaperSrc()} autoPlay loop muted playsInline />
 
-      <Desktop onMouseDown={() => { setSelectedIcon(null); if (startOpen) setStartOpen(false); }}>
+      <Desktop data-part="desktop" onMouseDown={() => { setSelectedIcon(null); if (startOpen) setStartOpen(false); }}>
 
-        <IconGrid onMouseDown={e => e.stopPropagation()}>
+        <IconGrid data-part="icons" onMouseDown={e => e.stopPropagation()}>
           {Object.entries(APPS)
             .filter(([id, app]) => !PROJECT_IDS.includes(id) && !app.bottom && !app.noDesktop)
             .map(([id, app]) => (
@@ -2218,7 +2219,7 @@ export default function App({ onShowDesk }) {
         </IconGrid>
 
         {/* Bottom social icons row */}
-        <div onMouseDown={e => e.stopPropagation()}
+        <div data-part="icons" onMouseDown={e => e.stopPropagation()}
           style={{ position: "absolute", bottom: TASKBAR_H + 12, left: 10,
             display: "flex", flexDirection: "row", gap: 2 }}>
           {Object.entries(APPS)
@@ -2302,7 +2303,7 @@ export default function App({ onShowDesk }) {
           </div>
         )}
 
-        <Taskbar style={{ top: "auto", bottom: 0, zIndex: 9999 }}>
+        <Taskbar data-part="taskbar" style={{ top: "auto", bottom: 0, zIndex: 9999 }}>
           <Toolbar style={{ justifyContent: "flex-start", padding: 3, gap: 4, minHeight: 0 }}>
             <StartButton $active={startOpen} onMouseDown={e => { e.stopPropagation(); setStartOpen(s => !s); }}>
               <StartImg src="/assets/shared/start.png" alt="" />
