@@ -32,8 +32,16 @@ export default function IntroShell({ onSceneReady, onLogin, onDone, onSkip, onFa
 
   useEffect(() => {
     if (phase !== "loading") return undefined;
-    const t = setTimeout(onFail, LOAD_LIMIT);
-    return () => clearTimeout(t);
+    // Only time on screen counts: a tab opened in the background draws nothing
+    // until it is looked at, and must not lose the intro for that.
+    let timer;
+    const update = () => {
+      clearTimeout(timer);
+      if (!document.hidden) timer = setTimeout(onFail, LOAD_LIMIT);
+    };
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", update); };
   }, [phase, onFail]);
 
   const ready = useCallback(() => {

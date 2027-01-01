@@ -2044,7 +2044,7 @@ export default function App({ onShowDesk }) {
     const tick = () => setTime(new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
     tick();
     const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
+    return () => { clearInterval(t); audioCtx.close().catch(() => {}); };
   }, []);
 
   winsRef.current = wins;

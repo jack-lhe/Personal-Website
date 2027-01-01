@@ -106,3 +106,54 @@ test("reduced motion still reaches the desktop", async ({ page }) => {
   await phase(page, "login");
   await desktop(page);
 });
+
+test("a tab opened in the background keeps the intro for when it is seen", async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    window.__hidden = true;
+    Object.defineProperty(document, "hidden", { get: () => window.__hidden });
+  });
+  await page.route(/DeskScene/, () => {}); // nothing draws while hidden
+  await page.goto("/");
+  await expect(intro(page)).toHaveAttribute("data-phase", "loading");
+  await page.clock.fastForward(60000);
+  await expect(intro(page)).toHaveAttribute("data-phase", "loading");
+  await page.evaluate(() => { window.__hidden = false; document.dispatchEvent(new Event("visibilitychange")); });
+  await page.clock.fastForward(15100);
+  await desktop(page);
+});
+
+test("a desktop that fails to load offers a reload, not a black page", async ({ page }) => {
+  await page.route(/App-.*\.js/, (r) => r.abort());
+  await page.goto("/");
+  await page.getByLabel("skip intro").click();
+  await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
+});
+
+test("the keyboard cannot reach the desktop hidden under the login", async ({ page }) => {
+  await page.goto("/");
+  await idle(page);
+  await page.keyboard.press("Space");
+  await phase(page, "login");
+  await page.getByText("Developed by Jack He").waitFor({ state: "attached" });
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  await expect(intro(page)).toHaveCount(0, { timeout: 15000 });
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+});
+
+test("going back to the desk closes the desktop's audio", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__audio = [];
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real { constructor(...a) { super(...a); window.__audio.push(this); } };
+  });
+  await page.goto("/");
+  await page.getByLabel("skip intro").click();
+  await desktop(page);
+  await page.getByRole("button", { name: /start/i }).click();
+  await page.getByText("Show Desk").click();
+  await idle(page);
+  expect(await page.evaluate(() => window.__audio.map((a) => a.state))).toEqual(["closed"]);
+});
