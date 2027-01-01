@@ -26,6 +26,7 @@ import {
 import original from "react95/dist/themes/original";
 import GuestbookBody from "./guestbook/GuestbookBody.jsx";
 import VisitorCounter from "./counter/VisitorCounter.jsx";
+import { isDaytime } from "./dayNight.js";
 
 const theme = {
   ...original,
@@ -85,11 +86,7 @@ const Wallpaper = styled.video`
 /* Day wallpaper 06:00–19:30 local time, night wallpaper otherwise. */
 const DAY_WALLPAPER = "/assets/shared/wallpaper.mp4";
 const NIGHT_WALLPAPER = "/assets/shared/wallpaper-night.mp4";
-const getWallpaperSrc = () => {
-  const now = new Date();
-  const mins = now.getHours() * 60 + now.getMinutes();
-  return mins >= 6 * 60 && mins < 19 * 60 + 30 ? DAY_WALLPAPER : NIGHT_WALLPAPER;
-};
+const getWallpaperSrc = () => (isDaytime(new Date()) ? DAY_WALLPAPER : NIGHT_WALLPAPER);
 
 const Desktop = styled.div`
   position: relative; width: 100%; height: 100%; overflow: hidden;
