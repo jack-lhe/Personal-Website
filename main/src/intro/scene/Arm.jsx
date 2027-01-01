@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { T } from "../timeline.js";
+import { KEY_TRAVEL } from "./parts.js";
+import { createContactShade } from "./contactShade.js";
+import { keyDropAt } from "./reactions.js";
 import { catcherMaterial, createCatchers } from "./shadowCatchers.js";
 
 const CATCHERS = ["room", "keyboard", "spacebar", "computer", "mouse"]; // what the arm's shadow can fall on
@@ -23,6 +26,8 @@ export default function Arm({ arm, parts, lamp, day, getElapsed }) {
   const group = useRef();
   const time = day ? "day" : "night";
   const catchers = useShadowCatchers(parts, time);
+  const contact = useMemo(createContactShade, []);
+  useEffect(() => contact.dispose, [contact]);
   const warmUp = useRef(3);
 
   useFrame(({ gl }) => {
@@ -38,14 +43,15 @@ export default function Arm({ arm, parts, lamp, day, getElapsed }) {
       arm.dim(lamp.off.value);
       catchers.material.opacity = SHADE[time] * (1 - LOST[time] * lamp.off.value);
     }
-    if (here) { arm.pose(ms); catchers.follow(); }
-    else if (warming) arm.pose(T.press);
+    if (here) { arm.pose(ms); catchers.follow(); contact.set(keyDropAt(ms)); }
+    else if (warming) { arm.pose(T.press); contact.set(KEY_TRAVEL); }
   });
 
   return (
     <group ref={group} visible={false}>
       <primitive object={arm.object} />
       {arm.lights.map((light) => <primitive key={light.uuid} object={light} />)}
+      <primitive object={contact.mesh} />
       {catchers.meshes.map((mesh) => <primitive key={mesh.uuid} object={mesh} />)}
     </group>
   );
