@@ -28,7 +28,8 @@ const FLEECE = `
   #undef RE_Direct
   #define RE_Direct fleeceDirect
 `;
-const FLEECE_FILL = "reflectedLight.indirectDiffuse *= 1.5;";
+// The side toward the desk also gets what the sunlit wood throws back.
+const FLEECE_FILL = "reflectedLight.indirectDiffuse *= 2.1;";
 // Light that reaches the shaded side of a hand has passed through or bounced off skin: darker, and much redder.
 const SKIN_FILL = "reflectedLight.indirectDiffuse *= vec3(1.15, 0.95, 0.85);";
 
@@ -101,7 +102,7 @@ export async function loadArm(time, signal) {
   const arm = armMotion(gltf);
   arm.hand.material = develop(new THREE.MeshPhysicalMaterial({ map: skinColor, normalMap: skinNormal, roughness: 0.5, specularIntensity: 0.8 }), { contrast: 1.12, direct: SKIN, after: SKIN_FILL });
   arm.sleeve.material = develop(new THREE.MeshPhysicalMaterial({
-    map: sleeveColor, normalMap: sleeveNormal, color: new THREE.Color(1.16, 0.99, 0.8), roughness: 1, specularIntensity: 0.12, side: THREE.DoubleSide,
+    map: sleeveColor, normalMap: sleeveNormal, color: new THREE.Color(0.98, 0.98, 1.06), roughness: 1, specularIntensity: 0.12, side: THREE.DoubleSide,
       }), { contrast: 1, color: 0.8, direct: FLEECE, after: FLEECE_FILL });
   arm.meshes.forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
   const target = new THREE.Object3D();
