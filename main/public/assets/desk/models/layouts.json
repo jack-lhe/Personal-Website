@@ -1,0 +1,22 @@
+{
+ "day_pc": "r7",
+ "day_props": "r8",
+ "day_room": "r7",
+ "day_wall": "r7",
+ "dayoff_pc": "r7",
+ "dayoff_props": "r8",
+ "dayoff_room": "r7",
+ "dayoff_wall": "r7",
+ "night_pc": "r7",
+ "night_props": "r8",
+ "night_room": "r7",
+ "night_wall": "r7",
+ "nightoff_pc": "r7",
+ "nightoff_props": "r8",
+ "nightoff_room": "r7",
+ "nightoff_wall": "r7",
+ "pc": "r7",
+ "props": "r8",
+ "room": "r7",
+ "wall": "r7"
+}

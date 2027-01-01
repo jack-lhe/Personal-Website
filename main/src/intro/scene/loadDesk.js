@@ -54,9 +54,17 @@ async function loadSheet(sheet, time, signal, lamp) {
   return { parts, dispose };
 }
 
+// A picture only fits the model it was made for: layouts.json says which belong together.
+async function loadDark(sheet, time, signal) {
+  const layout = await (await get("layouts.json", signal)).json();
+  const file = `${time}off_${sheet}`;
+  if (!layout[sheet] || layout[file] !== layout[sheet]) throw new Error(`${file} does not fit ${sheet}.glb`);
+  return loadTexture(`${file}.webp`, signal);
+}
+
 // All parts by name. Aborting the signal cancels whatever is still downloading.
 export async function loadDesk(time, signal) {
-  const lamp = createLampSwitch(SHEETS, (s) => loadTexture(`${time}off_${s}.webp`, signal));
+  const lamp = createLampSwitch(SHEETS, (s) => loadDark(s, time, signal));
   const results = await Promise.allSettled(SHEETS.map((s) => loadSheet(s, time, signal, lamp)));
   const sheets = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
   const dispose = () => { sheets.forEach((s) => s.dispose()); lamp.dispose(); };
