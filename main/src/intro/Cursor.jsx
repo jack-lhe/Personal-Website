@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { REST_AFTER, createCursor, isHot } from "./cursor.js";
+import { REST_AFTER, createCursor, hotThing } from "./cursor.js";
 
 // Draws the ring of cursor.js. It works outside React's drawing, and only while something moves.
 export default function Cursor({ playing, still }) {
@@ -12,25 +12,28 @@ export default function Cursor({ playing, still }) {
     const cursor = createCursor({ still });
     let frame = 0, last = 0, timer, target = null, inside = false;
 
+    const wake = () => {
+      if (frame) return;
+      last = performance.now();
+      frame = requestAnimationFrame(draw);
+    };
     const show = () => {
       const { seen } = cursor.at();
       const gone = !seen || !inside || (film.current && cursor.resting(performance.now()));
-      const state = gone ? "hidden" : isHot(target) ? "focus" : "open";
+      const thing = gone ? null : hotThing(target);
+      const state = gone ? "hidden" : thing ? "focus" : "open";
+      cursor.grip(thing);
+      if (cursor.moving()) wake();
       if (box.current.dataset.state !== state) box.current.dataset.state = state;
       root.classList.toggle("intro--no-cursor", film.current && gone);
     };
     const draw = (now) => {
       cursor.step(Math.min(0.1, (now - last) / 1000));
       last = now;
-      const { x, y } = cursor.at();
-      box.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      const { x, y, size } = cursor.at();
+      box.current.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${size})`;
       show();
       frame = cursor.moving() ? requestAnimationFrame(draw) : 0;
-    };
-    const wake = () => {
-      if (frame) return;
-      last = performance.now();
-      frame = requestAnimationFrame(draw);
     };
     const onMove = (e) => {
       if (e.pointerType !== "mouse") { onLeave(); return; }
@@ -47,7 +50,7 @@ export default function Cursor({ playing, still }) {
 
     // The picture finds out a moment later than the mouse what lies under it.
     const watch = new MutationObserver(show);
-    watch.observe(root, { subtree: true, attributes: true, attributeFilter: ["class"] });
+    watch.observe(root, { subtree: true, attributes: true, attributeFilter: ["class", "data-hot"] });
     look.current = show;
     show();
     window.addEventListener("pointermove", onMove);

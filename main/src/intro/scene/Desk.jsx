@@ -84,7 +84,7 @@ export default function Desk({ parts, lamp, art, day, getElapsed, started, still
       {TOUCHED.map((name) => <Reactive key={name} name={name} parts={parts} lamp={lamp} active={!started} still={still} onTouch={onTouch} />)}
       <group
         onClick={(e) => { e.stopPropagation(); onStart(); }}
-        onPointerOver={(e) => { e.stopPropagation(); setHot(gl.domElement, true); }}
+        onPointerOver={(e) => { e.stopPropagation(); setHot(gl.domElement, "computer"); }}
         onPointerOut={() => { setHot(gl.domElement, false); }}
       >
         {COMPUTER.map((name) => <primitive key={name} object={parts[name]} />)}

@@ -48,16 +48,39 @@ test("the exact point hides too when the mouse rests on the sound button", async
   await expect(sound).toHaveCSS("cursor", "none");
 });
 
-test("a press shows even while the corners are still locking on", async ({ page }) => {
+test("the four corners are even on both sides", async ({ page }) => {
   await page.goto("/");
   await idle(page);
   await page.mouse.move(...CAT);
   await expect(ring(page)).toHaveAttribute("data-state", "focus");
-  const svg = ring(page).locator("svg");
-  // Hold the lock-on halfway, so that the test does not depend on how fast the computer is.
-  await svg.evaluate((el) => { el.style.animationPlayState = "paused"; el.style.animationDelay = "-.1s"; });
+  const line = ring(page).locator(".intro-cursor-ring");
+  await expect(line).toHaveCSS("rx", "3px");
+  await page.waitForTimeout(400); // the lines glide to their place
+  const off = await line.evaluate((el) => {
+    const { rx, strokeDasharray, strokeDashoffset } = getComputedStyle(el);
+    const r = parseFloat(rx), straight = 30 - 2 * r, arc = (Math.PI * r) / 2;
+    const corner = ((straight + arc / 2) / (4 * (straight + arc))) * 100;
+    return -parseFloat(strokeDashoffset) + parseFloat(strokeDasharray) / 2 - corner;
+  });
+  expect(Math.abs(off)).toBeLessThan(0.2);
+});
+
+test("every thing on the desk has its own name for the cursor, so the next one locks on again", async ({ page }) => {
+  await page.goto("/");
+  await idle(page);
+  await page.mouse.move(...CAT);
+  await expect(page.locator("canvas")).toHaveAttribute("data-hot", "cat");
+  await page.mouse.move(...EMPTY_DESK);
+  await expect(page.locator("canvas")).not.toHaveAttribute("data-hot");
+});
+
+test("a press shows while the corners are locking on", async ({ page }) => {
+  await page.goto("/");
+  await idle(page);
+  await page.mouse.move(...CAT);
+  await expect(ring(page)).toHaveAttribute("data-state", "focus");
   await page.mouse.down();
-  await expect(svg).toHaveCSS("transform", "matrix(0.8, 0, 0, 0.8, 0, 0)");
+  await expect(ring(page).locator("svg")).toHaveCSS("transform", "matrix(0.8, 0, 0, 0.8, 0, 0)");
   await page.mouse.up();
 });
 

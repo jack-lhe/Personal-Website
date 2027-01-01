@@ -86,7 +86,7 @@ export default function Reactive({ name, parts, lamp, active, still, onTouch }) 
     over.current = on;
     if (on && config.switches) lamp.prepare();
     reaction.hover(on && !still);
-    setHot(gl.domElement, on);
+    setHot(gl.domElement, on && name);
   };
   useEffect(() => { if (!active) hover(false); }); // the pointer no longer counts once the intro plays
 

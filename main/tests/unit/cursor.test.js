@@ -52,6 +52,59 @@ test("when the hand turns around, the ring swings over and does not flip", () =>
   for (let i = 0; i < 60; i += 1) expect(go(-20)).toBeLessThan(LEASH);
 });
 
+test("the point never touches the line of the ring", () => {
+  const c = createCursor();
+  let x = 0;
+  c.move(0, 0);
+  for (let i = 0; i < 60; i += 1) { x += 50; c.move(x, 0); c.step(1 / 60); expect(x - c.at().x).toBeLessThan(8.4); } // 14 inside the line, less 5.6 for the point
+});
+
+test("the mark opens when it locks on, closes again, and then rests", () => {
+  const c = createCursor();
+  c.move(0, 0);
+  expect(c.at().size).toBe(1);
+  c.grip("cat");
+  let most = 1, least = 2;
+  for (let i = 0; i < 60; i += 1) { c.step(1 / 60); most = Math.max(most, c.at().size); least = Math.min(least, c.at().size); }
+  expect(most).toBeGreaterThan(1.15); expect(most).toBeLessThan(1.35);
+  expect(least).toBeGreaterThan(0.9); expect(least).toBeLessThan(0.99);
+  expect(c.at().size).toBe(1);
+  expect(c.moving()).toBe(false);
+});
+
+test("letting go halfway does not make the mark jump", () => {
+  const c = createCursor();
+  c.move(0, 0); c.grip("cat"); run(c, 0.07, 60);
+  const before = c.at().size;
+  c.grip(null);
+  expect(c.at().size).toBe(before);
+  c.step(1 / 60);
+  expect(Math.abs(c.at().size - before)).toBeLessThan(0.06);
+});
+
+test("going straight from one thing to the next locks on again, staying on one thing does not", () => {
+  const c = createCursor();
+  c.move(0, 0); c.grip("cat"); run(c, 1, 60);
+  c.grip("cat"); c.step(1 / 60);
+  expect(c.at().size).toBe(1);
+  c.grip("mug"); c.step(1 / 60);
+  expect(c.at().size).toBeGreaterThan(1);
+});
+
+test("without motion the mark does not open", () => {
+  const c = createCursor({ still: true });
+  c.move(0, 0); c.grip("cat"); c.step(1 / 60);
+  expect(c.at().size).toBe(1);
+});
+
+test("a clock that runs backwards for a moment does not push the ring away", () => {
+  const c = createCursor();
+  c.move(0, 0); c.move(100, 0); c.step(1 / 60);
+  const before = c.at().x;
+  c.step(-0.01);
+  expect(c.at().x).toBe(before);
+});
+
 test("a mouse that left the window comes back where it enters, the ring does not fly across", () => {
   const c = createCursor();
   c.move(0, 0); c.leave();
