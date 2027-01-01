@@ -1,6 +1,7 @@
 import React, { Component, useCallback, useEffect, useRef, useState } from "react";
 import { isStartKey } from "./rules.js";
 import { T, advance, timelineAt } from "./timeline.js";
+import { useSound } from "./useSound.js";
 import "./intro.css";
 
 const LOAD_LIMIT = 15000;
@@ -20,6 +21,8 @@ export default function IntroShell({ leaving, onLeft, onSceneReady, onLogin, onD
   const elapsed = useRef(0);
   const getElapsed = useCallback(() => elapsed.current, []);
   const started = phase !== "loading" && phase !== "idle";
+  const sound = useSound(phase !== "loading");
+  const { start: startSound, update: updateSound, finish: finishSound } = sound;
 
   useEffect(() => {
     let alive = true;
@@ -48,8 +51,9 @@ export default function IntroShell({ leaving, onLeft, onSceneReady, onLogin, onD
 
   const start = useCallback(() => {
     if (reducedMotion) elapsed.current = T.reducedStart; // no hand, boot or zoom
+    startSound(elapsed.current); // browsers allow sound only from inside the key press or click
     setPhase((p) => (p === "idle" ? timelineAt(elapsed.current).phase : p));
-  }, [reducedMotion]);
+  }, [reducedMotion, startSound]);
 
   useEffect(() => {
     if (phase !== "idle") return undefined;
@@ -69,17 +73,18 @@ export default function IntroShell({ leaving, onLeft, onSceneReady, onLogin, onD
     const tick = (now) => {
       elapsed.current = advance(elapsed.current, Math.max(0, now - last));
       last = now;
+      updateSound(elapsed.current);
       const at = timelineAt(elapsed.current);
       setPhase(at.phase);
       if (at.phase !== "done") frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [started]);
+  }, [started, updateSound]);
 
   const atLogin = phase === "login" || phase === "done";
   useEffect(() => { if (atLogin) onLogin(); }, [atLogin, onLogin]);
-  useEffect(() => { if (phase === "done") onDone(); }, [phase, onDone]);
+  useEffect(() => { if (phase === "done") { finishSound(); onDone(); } }, [phase, onDone, finishSound]);
 
   useEffect(() => {
     if (!leaving) return undefined;
@@ -106,6 +111,11 @@ export default function IntroShell({ leaving, onLeft, onSceneReady, onLogin, onD
             skip intro
           </label>
         </div>
+      )}
+      {phase !== "loading" && (
+        <button type="button" className={`intro-sound ${started ? "intro-sound--playing" : ""}`} onClick={sound.toggle}>
+          sound {sound.muted ? "off" : "on"}
+        </button>
       )}
       {atLogin && reducedMotion && <div className="intro-black intro-black--reveal" />}
     </div>

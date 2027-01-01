@@ -24,7 +24,14 @@
 .intro-skip { display: flex; align-items: center; gap: 8px; padding: 4px 8px; color: #fff3dfcc; cursor: pointer;
   font: 400 13px/1 "Cinzel", serif; letter-spacing: .16em; text-shadow: 0 1px 8px #000; }
 .intro-skip input { width: 14px; height: 14px; margin: 0; accent-color: #d9a066; cursor: pointer; }
-.intro-prompt:focus-visible, .intro-skip input:focus-visible { outline: 2px solid #fff3df; outline-offset: 3px; }
+.intro-sound { position: absolute; right: 18px; bottom: calc(1.4vh + 2px); border: 0; padding: 6px 8px; background: none; color: #fff3dfcc; cursor: pointer;
+  font: 400 13px/1 "Cinzel", serif; letter-spacing: .16em; text-shadow: 0 1px 8px #000, 0 0 3px #000a; transition: opacity .5s; }
+.intro-sound--playing { opacity: .6; }
+/* The desktop mounts under the sign-in and restyles every button. */
+.intro .intro-sound { font-family: "Cinzel", serif !important; background: none !important; cursor: pointer !important; }
+.intro .intro-sound:focus-visible { outline: 2px solid #fff3df !important; }
+.intro-sound:hover, .intro-sound:focus-visible { opacity: 1; }
+.intro-prompt:focus-visible, .intro-sound:focus-visible, .intro-skip input:focus-visible { outline: 2px solid #fff3df; outline-offset: 3px; }
 
 /* Reduced motion goes straight to the sign-in, so it fades in from black. */
 .intro-black--reveal { animation: intro-reveal .5s both; }

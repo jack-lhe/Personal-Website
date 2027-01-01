@@ -1,0 +1,240 @@
+// The intro's sound. Cues are worked out from the same timeline as the picture,
+// and handed to the browser's audio clock a moment ahead, so they stay in step
+// even when drawing stutters. With no audio, or no permission, it is just silent.
+import { T, timelineAt } from "./timeline.js";
+import { CLICKS, screenAt } from "./win95.js";
+
+const KEY = "jh-mute-intro";
+const BASE = "/assets/desk/sound/";
+const LOOK_AHEAD = 250; // ms
+const STEP = 8; // ms: nothing on the screen changes twice within this
+const TOO_LATE = 150; // ms: a click this late is worse than no click
+const LOOP_MARGIN = 0.15; // seconds repeated at both ends of a loop, so its joint is never heard
+
+// bus: what the sound belongs to. lead: ms in the file before its attack.
+// peak: ms in the file before its fullest moment. long: may join part-way. duck: the music steps back.
+export const SOUNDS = {
+  room: { bus: "room", gain: 0.14, long: true, loop: true, fade: 1.2 },
+  bed: { file: "bed.mp3", bus: "music", gain: 0.34, long: true },
+  swell: { file: "swell.mp3", bus: "music", gain: 0.42, long: true, peak: 2900 },
+  home: { file: "home.mp3", bus: "ending", gain: 0.42, long: true, peak: 750 },
+  "sleeve-in": { file: "sleeve-in.mp3", bus: "near", gain: 0.2, pan: 0.35 },
+  "sleeve-out": { file: "sleeve-out.mp3", bus: "near", gain: 0.13, pan: 0.4 },
+  "space-down": { file: "space-down.wav", bus: "near", gain: 0.62, pan: 0.04, lead: 2, duck: 0.5 },
+  "space-up": { file: "space-up.wav", bus: "near", gain: 0.38, pan: 0.04, lead: 2 },
+  relay: { file: "relay.wav", bus: "machine", gain: 0.3, lead: 2 },
+  tube: { file: "tube.mp3", bus: "machine", gain: 0.5, lead: 20, duck: 0.6 },
+  whine: { file: "whine.mp3", bus: "machine", gain: 0.02 },
+  "spin-up": { file: "spin-up.mp3", bus: "machine", gain: 0.2 },
+  drive: { file: "drive.mp3", bus: "machine", gain: 0.2, long: true, loop: true, fade: 1.5 },
+  beep: { file: "beep.mp3", bus: "machine", gain: 0.2, duck: 0.6 },
+  floppy: { file: "floppy.mp3", bus: "machine", gain: 0.24, lead: 10 },
+  disk: { file: "disk.mp3", bus: "machine", gain: 0.17 },
+  key1: { file: "key1.wav", bus: "near", gain: 0.24, lead: 2 },
+  key2: { file: "key2.wav", bus: "near", gain: 0.24, lead: 2 },
+  key3: { file: "key3.wav", bus: "near", gain: 0.24, lead: 2 },
+  key4: { file: "key4.wav", bus: "near", gain: 0.24, lead: 2 },
+  "mouse-down": { file: "mouse-down.wav", bus: "near", gain: 0.28, pan: 0.15, lead: 2 },
+  "mouse-up": { file: "mouse-up.wav", bus: "near", gain: 0.26, pan: 0.15, lead: 2 },
+};
+
+// What happens on the computer's screen, read off the screen itself. Worked out
+// once, while the sounds load, so the key press has nothing to wait for.
+let onScreen;
+function screenCues() {
+  if (onScreen) return onScreen;
+  const cues = [];
+  let last = screenAt(T.bootStart - 1);
+  let letters = 0;
+  const same = (a, b) => a.mode === b.mode && a.name === b.name && a.stars === b.stars;
+  for (let ms = T.bootStart; ms < T.done; ms += STEP) {
+    let now = screenAt(ms);
+    if (same(now, last)) continue;
+    while (same(now, screenAt(ms - 1))) ms -= 1; // back to the exact moment it changed
+    now = screenAt(ms);
+    const count = (now.name ?? 0) + (now.stars ?? 0);
+    if (count > letters) {
+      const n = count * 7; // the same uneven touch every time, never two alike in a row
+      cues.push({ name: `key${1 + (n % 4)}`, at: ms, gain: 0.75 + ((n * 3) % 10) / 25, rate: 0.95 + (n % 9) / 80 });
+      letters = count;
+    }
+    if (now.mode !== last.mode) {
+      if (now.mode === "starting") cues.push({ name: "beep", at: ms }, { name: "floppy", at: ms + 190 });
+      if (now.mode === "splash") cues.push({ name: "disk", at: ms + 320 });
+    }
+    last = now;
+  }
+  for (const [down, up] of Object.values(CLICKS)) cues.push({ name: "mouse-down", at: down }, { name: "mouse-up", at: up });
+  cues.push({ name: "disk", at: CLICKS.ok[1] + 60, gain: 0.6, rate: 1.06 });
+  onScreen = cues;
+  return cues;
+}
+
+// Every sound of the intro and its moment, for an intro that begins at `from`.
+export function cuesFor(from) {
+  const cues = [
+    { name: "sleeve-in", at: 0 },
+    { name: "space-down", at: T.press },
+    { name: "space-up", at: T.release },
+    { name: "sleeve-out", at: T.release + 80 },
+    { name: "relay", at: T.bootStart },
+    { name: "spin-up", at: T.bootStart + 40 },
+    { name: "tube", at: T.bootStart + 100 },
+    { name: "whine", at: T.bootStart + 150 },
+    { name: "swell", at: (T.zoomStart + T.loginStart) / 2 - SOUNDS.swell.peak },
+    { name: "drive", at: T.bootStart + 2400 },
+    ...screenCues(),
+    { name: "home", at: T.done - SOUNDS.home.peak },
+  ].filter((c) => c.at >= from);
+  return [{ name: "room", at: from }, { name: "bed", at: from }, ...cues].sort((a, b) => a.at - b.at);
+}
+
+export function getMuted() {
+  try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; }
+}
+
+export function setMuted(value) {
+  try {
+    if (value) localStorage.setItem(KEY, "1");
+    else localStorage.removeItem(KEY);
+  } catch (e) { /* storage blocked */ }
+}
+
+export function createSound({ day }) {
+  const buffers = {};
+  let ctx = null;
+  let bus = {};
+  let pending = [];
+  let muted = getMuted();
+  let leaving = false;
+  let loading = null;
+
+  const fileOf = (name) => SOUNDS[name].file ?? `${name}-${day ? "day" : "night"}.mp3`;
+  const quiet = (promise) => promise?.catch?.(() => {});
+  const glide = (param, value, seconds, when = ctx.currentTime) => param.setTargetAtTime(value, when, seconds);
+
+  // Downloads and unpacks everything. Needs no permission: nothing is played.
+  function load() {
+    const Offline = window.OfflineAudioContext;
+    if (!window.AudioContext || !Offline) return Promise.resolve();
+    loading ??= (async () => {
+      screenCues();
+      let decoder;
+      try { decoder = new Offline(2, 1, 44100); } catch (e) { return; }
+      await Promise.all(Object.keys(SOUNDS).map(async (name) => {
+        try {
+          const answer = await fetch(BASE + fileOf(name));
+          if (answer.ok) buffers[name] = await decoder.decodeAudioData(await answer.arrayBuffer());
+        } catch (e) { /* this one stays silent */ }
+      }));
+    })();
+    return loading;
+  }
+
+  function onVisibility() {
+    if (!ctx || ctx.state === "closed") return;
+    quiet(document.hidden ? ctx.suspend() : ctx.resume());
+  }
+
+  // Must be called from the visitor's own key press or click.
+  function start(from) {
+    if (ctx) return;
+    try {
+      ctx = new window.AudioContext();
+      const master = ctx.createGain();
+      master.gain.value = muted ? 0 : 1;
+      const limit = ctx.createDynamicsCompressor(); // only catches moments when everything meets
+      limit.threshold.value = -6; limit.knee.value = 6; limit.ratio.value = 8; limit.attack.value = 0.003; limit.release.value = 0.2;
+      master.connect(limit);
+      limit.connect(ctx.destination);
+      for (const name of ["room", "music", "ending", "near", "machine"]) {
+        bus[name] = ctx.createGain();
+        bus[name].connect(master);
+      }
+      bus.master = master;
+      quiet(ctx.resume());
+      pending = cuesFor(from);
+      document.addEventListener("visibilitychange", onVisibility);
+    } catch (e) {
+      ctx = null;
+    }
+  }
+
+  function play(cue, ms) {
+    const sound = SOUNDS[cue.name];
+    const buffer = buffers[cue.name];
+    const late = ms - cue.at;
+    if (!buffer) return late > TOO_LATE && !sound.long; // wait for it while it still makes sense
+    if (late > TOO_LATE && !sound.long) return true;
+    const now = ctx.currentTime;
+    const ideal = now - (late + (sound.lead ?? 0)) / 1000 - (ctx.outputLatency || 0);
+    const when = Math.max(now, ideal);
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    source.playbackRate.value = cue.rate ?? 1;
+    const level = sound.gain * (cue.gain ?? 1);
+    gain.gain.value = level;
+    if (sound.fade) {
+      gain.gain.setValueAtTime(0, when);
+      gain.gain.linearRampToValueAtTime(level, when + sound.fade);
+    }
+    let out = gain;
+    if (sound.pan && ctx.createStereoPanner) {
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = sound.pan;
+      gain.connect(pan);
+      out = pan;
+    }
+    source.connect(gain);
+    out.connect(bus[sound.bus]);
+    if (sound.loop) {
+      source.loop = true;
+      source.loopStart = LOOP_MARGIN;
+      source.loopEnd = buffer.duration - LOOP_MARGIN;
+    }
+    source.start(when, sound.loop ? LOOP_MARGIN : Math.min(when - ideal, buffer.duration));
+    if (sound.duck) {
+      glide(bus.music.gain, sound.duck, 0.02, when);
+      glide(bus.music.gain, 1, 0.35, when + 0.16);
+    }
+    return true;
+  }
+
+  function update(ms) {
+    if (!ctx || leaving) return;
+    pending = pending.filter((cue) => cue.at - LOOK_AHEAD > ms || !play(cue, ms));
+    bus.machine.gain.value = 0.75 + 0.45 * timelineAt(ms).zoom; // closer to the machine, louder
+  }
+
+  function close(after) {
+    leaving = true;
+    setTimeout(() => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (ctx.state !== "closed") quiet(ctx.close());
+    }, after);
+  }
+
+  return {
+    load,
+    start,
+    update,
+    setMuted(value) {
+      muted = value;
+      if (ctx) glide(bus.master.gain, value ? 0 : 1, 0.05);
+    },
+    // The desktop is here: the room goes quiet and the last chord rings out.
+    finish() {
+      if (!ctx || leaving) return;
+      for (const name of ["room", "music", "machine"]) glide(bus[name].gain, 0, 0.45);
+      glide(bus.ending.gain, 0, 1.4, ctx.currentTime + 3.8);
+      close(8000);
+    },
+    // The visitor left early.
+    stop() {
+      if (!ctx || leaving) return;
+      glide(bus.master.gain, 0, 0.12);
+      close(900);
+    },
+  };
+}

@@ -136,8 +136,10 @@ test("the keyboard cannot reach the desktop hidden under the login", async ({ pa
   await page.keyboard.press("Space");
   await phase(page, "login");
   await page.getByText("Developed by Jack He").waitFor({ state: "attached" });
-  await page.keyboard.press("Tab");
-  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  for (let i = 0; i < 4; i++) { // only the intro's own sound button answers
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement.closest("[data-testid=intro]"))).toBe(true);
+  }
   await expect(intro(page)).toHaveCount(0, { timeout: 15000 });
   await page.keyboard.press("Tab");
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
