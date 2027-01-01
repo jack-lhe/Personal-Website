@@ -32,6 +32,7 @@ uniform float roll;
 uniform float stripes; // 0 when the window will resize the drawing, which would turn stripes into bands
 uniform vec3 bare;
 uniform float even; // 1: a plain picture, as the web page will draw it      // gray of the glass while it shows no picture
+uniform float mirroring; // 1 while the screen is off, 0 once it is lit
 uniform sampler2D mirror; // the room behind the visitor: 150 by 80 degrees of it
 uniform vec3 glassAt;
 varying vec2 vUv;
@@ -111,8 +112,8 @@ void main() {
 
   // Switched-off glass is gray, not black, and mirrors the room behind the visitor.
   vec2 rim = smoothstep(vec2(0.5), vec2(0.452, 0.436), abs(c)); // the reflection fades out toward the bezel, over about 15 pixels
-  float shine = min(1.0, dot(lit, vec3(0.3, 0.6, 0.1))); // a bright picture drowns the reflections
-  lit += mirrored() * 0.75 * (1.0 - close) * (1.0 - 0.6 * shine) * rim.x * rim.y;
+  float shine = min(1.0, dot(lit, vec3(0.3, 0.6, 0.1)));
+  if (mirroring > 0.0) lit += mirrored() * 0.75 * mirroring * rim.x * rim.y;
 
   // Added to the dark glass underneath, whose own baked reflections are coarse and must be
   // gone by the time the picture fills the view.
@@ -136,6 +137,7 @@ export function createTube(screen, mirror, day = true) {
     blur: { value: 0 },
     bare: { value: new THREE.Vector3() },
     even: { value: 0 },
+    mirroring: { value: 1 },
     mirror: { value: mirror },
     glassAt: { value: new THREE.Vector3(...SCREEN.center) },
     close: { value: 0 },
@@ -153,6 +155,7 @@ export function createTube(screen, mirror, day = true) {
     uniforms.blur.value = tube.soft;
     uniforms.bare.value.copy(glass).multiplyScalar(tube.bare);
     uniforms.even.value = tube.even;
+    uniforms.mirroring.value = tube.mirror;
     uniforms.close.value = zoom ** 3;
     uniforms.roll.value = still ? 0 : (ms / 5200) % 1;
     uniforms.stripes.value = exact ? 1 : 0;

@@ -19,9 +19,10 @@ export const powerAt = (ms) => span(ms, T.bootStart, 60);
 // width, height: how much of the glass the picture covers. gain: its brightness.
 // bare: 1 while there is no picture and the gray of the glass shows.
 // haze: light where the picture is black. soft: 1 is out of focus.
+// mirror: how much of the room shows in the glass. A lit screen drowns it, and it stays gone.
 export function tubeAt(ms, still = false) {
-  if (still) return { width: 1, height: 1, gain: 1, haze: 0, soft: 0, bare: 0, even: ms >= T.done ? 1 : 0 };
-  if (ms < PICTURE_AT) return { width: 1, height: 1, gain: 0, haze: 0, soft: 1, bare: 1, even: 0 };
+  if (still) return { width: 1, height: 1, gain: 1, haze: 0, soft: 0, bare: 0, even: ms >= T.done ? 1 : 0, mirror: ms < T.bootStart ? 1 : 0 };
+  if (ms < PICTURE_AT) return { width: 1, height: 1, gain: 0, haze: 0, soft: 1, bare: 1, even: 0, mirror: 1 };
   const warm = smooth(span(ms, PICTURE_AT, WARM));
   const size = 0.965 + 0.035 * easeOut(span(ms, PICTURE_AT, WARM));
   const { mode } = screenAt(ms);
@@ -36,6 +37,7 @@ export function tubeAt(ms, still = false) {
     soft: 1 - smooth(span(ms, PICTURE_AT, WARM)),
     bare: mode === "blank" ? 1 : 0,
     even,
+    mirror: 1 - warm,
   };
 }
 

@@ -35,7 +35,7 @@ test("the power light comes on with the power, before the picture, and stays on"
   expect(powerAt(T.reducedStart)).toBe(1);
 });
 test("reduced motion has no warm-up and no flicker", () => {
-  for (let t = T.reducedStart; t < T.done; t += 7) expect(tubeAt(t, true)).toEqual({ width: 1, height: 1, gain: 1, haze: 0, soft: 0, bare: 0, even: 0 });
+  for (let t = T.reducedStart; t < T.done; t += 7) expect(tubeAt(t, true)).toEqual({ width: 1, height: 1, gain: 1, haze: 0, soft: 0, bare: 0, even: 0, mirror: 0 });
 });
 test("light from the screen never flashes more than three times in a second", () => {
   const total = (t) => screenLight(t).reduce((a, b) => a + b, 0) / 3;
@@ -99,4 +99,19 @@ test("the picture is an even teal by the time the desktop takes over, so nothing
   expect(tubeAt(T.done).even).toBe(1);
   for (let t = T.done - 300; t < T.done; t += 8) expect(tubeAt(t + 8).even - tubeAt(t).even).toBeLessThan(0.1);
   expect(tubeAt(T.done, true).even).toBe(1);
+});
+
+test("the switched-off glass mirrors the room, and the picture drowns that before the Windows logo comes", () => {
+  expect(tubeAt(0).mirror).toBe(1);
+  expect(tubeAt(PICTURE - 1).mirror).toBe(1);
+  expect(tubeAt(0, true).mirror).toBe(1);
+  let last = 1;
+  for (let t = PICTURE; t <= T.done; t += 8) {
+    const { mirror } = tubeAt(t);
+    expect(mirror).toBeLessThanOrEqual(last); // it never comes back
+    expect(last - mirror, `at ${t}`).toBeLessThan(0.05); // and never jumps
+    if (["splash", "blank", "desktop"].includes(screenAt(t).mode)) expect(mirror, `at ${t}`).toBe(0);
+    last = mirror;
+  }
+  expect(last).toBe(0);
 });
