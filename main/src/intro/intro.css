@@ -9,6 +9,11 @@
 .intro-black { position: absolute; inset: 0; background: #000; pointer-events: none; }
 .intro-black--clear { opacity: 0; transition: opacity 2s ease-out; }
 
+/* A lens lets less light through toward its edges; it also keeps the eye on the computer. */
+.intro-edges { position: absolute; inset: 0; pointer-events: none; transition: opacity 1.1s ease-in-out;
+  background: radial-gradient(ellipse 72% 88% at 50% 54%, #0a040000 42%, #0a04001f 66%, #0a04004d 88%, #0a040070 108%); }
+.intro-edges--gone { opacity: 0; }
+
 .intro-progress { position: absolute; left: 50%; top: 50%; width: 160px; height: 1px; margin-left: -80px; overflow: hidden; background: #ffffff22; opacity: 0; animation: intro-appear .4s 1s forwards; }
 .intro-progress::after { content: ""; display: block; width: 40%; height: 100%; background: #fff; animation: intro-slide 1.2s ease-in-out infinite; }
 
@@ -38,6 +43,6 @@
 
 @keyframes intro-appear { from { opacity: 0; } to { opacity: 1; } }
 @keyframes intro-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-@keyframes intro-breathe { 0%, 100% { opacity: .95; } 50% { opacity: .45; } }
+@keyframes intro-breathe { 0%, 100% { opacity: .95; } 50% { opacity: .62; } }
 @keyframes intro-reveal { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .intro-prompt { animation: none; } }

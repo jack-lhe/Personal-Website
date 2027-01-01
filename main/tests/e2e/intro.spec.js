@@ -235,3 +235,14 @@ test("a missing sign-in picture opens the desktop", async ({ page }) => {
   await page.goto("/");
   await desktop(page);
 });
+
+test("the darker edges draw the eye to the computer, never catch a click, and are gone in the sign-in", async ({ page }) => {
+  await page.goto("/");
+  await idle(page);
+  const edges = page.getByTestId("intro-edges");
+  await expect(edges).toHaveCSS("opacity", "1");
+  await expect(edges).toHaveCSS("pointer-events", "none");
+  await page.keyboard.press("Space");
+  await phase(page, "login");
+  await expect(edges).toHaveCSS("opacity", "0");
+});

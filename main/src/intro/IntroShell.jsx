@@ -99,6 +99,7 @@ export default function IntroShell({ leaving, onLeft, onSceneReady, onLogin, onD
           <Scene frozen={phase === "done"} getElapsed={getElapsed} started={started} reducedMotion={reducedMotion} onReady={ready} onStart={start} onTouch={sound.touch} onFail={onFail} />
         </SceneBoundary>
       )}
+      <div className={`intro-edges ${atLogin || phase === "zoom" ? "intro-edges--gone" : ""}`} data-testid="intro-edges" />
       <div className={`intro-black ${phase === "loading" ? "" : "intro-black--clear"}`} />
       {phase === "loading" && <div className="intro-progress" role="progressbar" aria-label="Loading the desk" />}
       {!atLogin && (
