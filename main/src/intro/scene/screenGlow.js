@@ -8,7 +8,9 @@ const SHARED = { glowColor: { value: new THREE.Color(0, 0, 0) } };
 // The room's light is already in its textures. This adds what the lit screen throws
 // on nearby surfaces: brightest close to the glass and on surfaces that face it.
 export function addScreenGlow(material) {
-  material.onBeforeCompile = (shader) => {
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, gl) => {
+    before.call(material, shader, gl);
     shader.uniforms.glowColor = SHARED.glowColor;
     shader.uniforms.glowAt = { value: new THREE.Vector3(...SCREEN.center) };
     shader.vertexShader = shader.vertexShader

@@ -5,7 +5,9 @@ import { timelineAt } from "../timeline.js";
 
 // The game running on the Switch. The still picture baked into the model stays until the
 // video has a frame to show, and comes back if the video cannot be loaded.
-export default function SwitchVideo({ part, video, getElapsed }) {
+const LEVEL = { day: 0.8, night: 0.64 }; // as bright as a real screen in this room, and never brighter than the computer
+
+export default function SwitchVideo({ part, video, day, getElapsed }) {
   const mesh = useMemo(() => {
     let found;
     part.traverse((o) => { if (o.isMesh) found = o; });
@@ -21,6 +23,7 @@ export default function SwitchVideo({ part, video, getElapsed }) {
     map.generateMipmaps = true; // the screen is small from here, so it would sparkle without them
     map.anisotropy = 8;
     const material = new THREE.MeshBasicMaterial({ map, toneMapped: false });
+    material.color.setScalar(LEVEL[day ? "day" : "night"] ** 2.2);
     const show = () => { mesh.geometry = geometry; mesh.material = material; };
     if (video.readyState >= 2) show();
     else video.addEventListener("loadeddata", show, { once: true });
@@ -33,7 +36,7 @@ export default function SwitchVideo({ part, video, getElapsed }) {
       map.dispose();
       material.dispose();
     };
-  }, [mesh, video]);
+  }, [mesh, video, day]);
 
   useFrame(() => {
     if (!video.paused && timelineAt(getElapsed()).zoom > 0.35) video.pause(); // out of sight from here

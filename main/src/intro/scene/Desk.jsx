@@ -43,7 +43,6 @@ function useLitScreen(glass, art, day) {
 
 // Surfaces the lit screen can brighten. Each sheet shares one material.
 const LIT_BY_SCREEN = ["room", "computer", "mug"];
-const LIT = [...PARTS.room, ...PARTS.props, ...PARTS.pc];
 
 function useGlow(parts) {
   useMemo(() => {
@@ -55,7 +54,7 @@ function useGlow(parts) {
   }, [parts]);
 }
 
-export default function Desk({ parts, art, day, getElapsed, started, still, onStart, onTouch }) {
+export default function Desk({ parts, lamp, art, day, getElapsed, started, still, onStart, onTouch }) {
   const gl = useThree((s) => s.gl);
   const lit = useLitScreen(parts.screen, art, day);
   useGlow(parts);
@@ -63,7 +62,8 @@ export default function Desk({ parts, art, day, getElapsed, started, still, onSt
   useEffect(() => power.dispose, [power]);
   const keyUp = useMemo(() => parts.spacebar.position.y, [parts]);
 
-  useFrame(({ gl }) => {
+  useFrame(({ gl }, delta) => {
+    lamp.step(delta, (texture) => gl.initTexture(texture));
     const ms = getElapsed();
     const now = timelineAt(ms);
     const shown = screenAt(ms, still);
@@ -77,7 +77,7 @@ export default function Desk({ parts, art, day, getElapsed, started, still, onSt
   return (
     <>
       {SCENERY.map((name) => <primitive key={name} object={parts[name]} />)}
-      {TOUCHED.map((name) => <Reactive key={name} name={name} parts={parts} lit={LIT.includes(name)} active={!started} still={still} onTouch={onTouch} />)}
+      {TOUCHED.map((name) => <Reactive key={name} name={name} parts={parts} lamp={lamp} active={!started} still={still} onTouch={onTouch} />)}
       <group
         onClick={(e) => { e.stopPropagation(); onStart(); }}
         onPointerOver={(e) => { e.stopPropagation(); gl.domElement.style.cursor = "pointer"; }}

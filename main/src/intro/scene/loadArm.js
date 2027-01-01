@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { armMotion } from "./arm.js";
+import { mixLight } from "./armLight.js";
 import { get, loadModel, loadTexture } from "./loadDesk.js";
 
 // Skin lets a little light through: red reaches past the edge of the shadow.
@@ -27,27 +28,34 @@ function develop(material, extra = "") {
 }
 
 // Light measured in the Blender room at the hand: soft light from all around, plus the lamps and the sun.
-function buildLights({ sh, lights }, target) {
-  const probe = new THREE.LightProbe(new THREE.SphericalHarmonics3().fromArray(sh.flat()));
-  const power = ({ color }) => Math.max(...color);
-  const directed = [...lights].sort((a, b) => power(b) - power(a)).slice(0, 3).map(({ dir, color }, i) => {
+function buildLights(on, off, target) {
+  const probe = new THREE.LightProbe();
+  const directed = mixLight(on, off).lights.map(({ dir }, i) => {
     const light = new THREE.DirectionalLight();
-    light.color.setRGB(...color.map((c) => c / Math.max(...color)));
-    light.intensity = Math.max(...color);
     light.target = target;
     light.position.copy(target.position).addScaledVector(new THREE.Vector3(...dir), 1.5);
     if (i === 0) {
       light.castShadow = true;
       light.shadow.mapSize.set(2048, 2048);
       light.shadow.radius = 3.5;
-      light.shadow.bias = -0.0004;
-      light.shadow.normalBias = 0.0012;
+      light.shadow.bias = -0.0007;
+      light.shadow.normalBias = 0.0034;
       Object.assign(light.shadow.camera, { left: -0.42, right: 0.42, top: 0.42, bottom: -0.42, near: 0.7, far: 2.4 });
       light.shadow.camera.updateProjectionMatrix();
     }
     return light;
   });
-  return [probe, ...directed];
+  const dim = (amount) => { // 0: the desk lamp is on, 1: it is off
+    const { sh, lights } = mixLight(on, off, amount);
+    probe.sh.fromArray(sh);
+    lights.forEach(({ color }, i) => {
+      const most = Math.max(...color, 1e-6);
+      directed[i].color.setRGB(...color.map((c) => c / most));
+      directed[i].intensity = most;
+    });
+  };
+  dim(0);
+  return { lights: [probe, ...directed], dim };
 }
 
 export async function loadArm(time, signal) {
@@ -73,11 +81,11 @@ export async function loadArm(time, signal) {
   arm.meshes.forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
   const target = new THREE.Object3D();
   target.position.copy(arm.object.position).add(new THREE.Vector3(0.14, 0.03, 0.13));
-  const lights = buildLights(light[time], target);
+  const { lights, dim } = buildLights(light[time], light[`${time}off`], target);
   const dispose = () => {
     release();
     arm.meshes.forEach((m) => { m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose(); });
     lights.forEach((l) => l.dispose?.());
   };
-  return { ...arm, lights: [...lights, target], dispose };
+  return { ...arm, lights: [...lights, target], dim, dispose };
 }

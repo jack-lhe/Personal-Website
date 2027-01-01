@@ -12,8 +12,8 @@ const slow = { speed: 1.05, calm: 0.13, hover: 0.34, hit: 0.9 };
 
 export const REACTIONS = {
   cat: { ...soft, kind: "squash", size: 0.055, sound: "silicone" }, // soft silicone
-  piranha: { ...soft, speed: 1.9, kind: "bend", axis: "x", from: "bottom", size: 0.03, sound: "plush" },
-  sapling: { ...slow, speed: 1.7, kind: "bend", axis: "x", from: "bottom", size: 0.012, sound: "leaf" },
+  piranha: { ...soft, speed: 1.9, kind: "bend", axis: "x", from: "bottom", size: 0.03, extra: "chomp", sound: "plush" },
+  sapling: { ...slow, speed: 1.7, kind: "bend", axis: "x", from: "bottom", size: 0.012, extra: "grow", sound: "leaf" },
   figmaFlag: { ...slow, kind: "ripple", size: 0.016, sound: "felt" },
   hoodie: { ...slow, speed: 0.85, calm: 0.17, kind: "swing", axis: "z", size: 0.05, sound: "fabric" },
   claudePoster: { ...slow, speed: 1.6, kind: "curl", size: 0.02, sound: "paper" },
@@ -24,11 +24,11 @@ export const REACTIONS = {
   frameCat: { ...stiff, kind: "rock", axis: "x", size: 0.07, sound: "wood" },
   mug: { ...stiff, speed: 5.2, kind: "rock", axis: "z", size: 0.055, sound: "ceramic" },
   redbull: { ...stiff, speed: 5.6, kind: "rock", axis: "z", size: 0.06, sound: "can" },
-  lamp: { ...soft, speed: 2.3, kind: "bend", axis: "x", from: "bottom", size: 0.01, sound: "metal" },
+  lamp: { ...soft, speed: 2.3, kind: "bend", axis: "x", from: "bottom", size: 0.01, switches: true, sound: "metal" },
   switch2: { ...stiff, kind: "rock", axis: "x", size: 0.05, with: ["switchScreen"], sound: "plastic" },
   controller: { ...stiff, kind: "rock", axis: "z", size: 0.05, sound: "plastic" },
   ps2: { ...stiff, kind: "rock", axis: "x", size: 0.006, sound: "plastic" },
-  arduino: { ...stiff, kind: "rock", axis: "x", size: 0.09, sound: "plastic" },
+  arduino: { ...stiff, kind: "rock", axis: "x", size: 0.09, switches: true, sound: "plastic" },
   mouse: { ...stiff, speed: 2.4, calm: 0.7, kind: "slide", axis: "x", size: 0.003, sound: "plastic" },
   piranhaCard: { ...stiff, speed: 2.6, calm: 0.35, kind: "rock", axis: "x", size: 0.28, sound: "paper" },
 };
@@ -59,6 +59,40 @@ export function createReaction(name) {
         if (Math.abs(value) > LIMIT) { value = Math.sign(value) * LIMIT; pace = 0; }
       }
       if (aim === 0 && Math.abs(value) < 0.002 && Math.abs(pace) < 0.02 && goal < 0.002 && push < 0.01) { value = 0; pace = 0; goal = 0; push = 0; rest = 0; }
+    },
+  };
+}
+
+// The piranha's two bites: 0 is its open mouth, 1 is shut, below 0 is wide open.
+const BITES = [[0, 0], [110, -0.22], [200, 1], [340, -0.08], [440, 1], [760, 0]];
+export const CHOMP_TIME = BITES.at(-1)[0];
+export function chompAt(ms, from = 0) {
+  if (ms >= CHOMP_TIME) return 0;
+  const i = BITES.findIndex(([time]) => time > ms);
+  const [t0, v0] = BITES[i - 1], [t1, v1] = BITES[i];
+  const k = (ms - t0) / (t1 - t0);
+  const start = i === 1 ? from : v0;
+  return start + (v1 - start) * k * k * (3 - 2 * k);
+}
+
+// The sapling's size: a little taller with every click, then small again.
+const STAGES = [1, 1.12, 1.25, 1.4];
+export function createGrowth() {
+  const w = 7, calm = 0.62;
+  let stage = 0, value = 1, pace = 0, rest = 0;
+  return {
+    click: () => { stage = (stage + 1) % STAGES.length; },
+    value: () => value,
+    moving: () => value !== STAGES[stage] || pace !== 0,
+    step(seconds) {
+      const goal = STAGES[stage];
+      rest += Math.min(seconds, 0.1);
+      while (rest >= STEP) {
+        rest -= STEP;
+        pace += (w * w * (goal - value) - 2 * calm * w * pace) * STEP;
+        value += pace * STEP;
+      }
+      if (Math.abs(value - goal) < 0.0003 && Math.abs(pace) < 0.002) { value = goal; pace = 0; }
     },
   };
 }

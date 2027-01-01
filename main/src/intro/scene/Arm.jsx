@@ -5,6 +5,7 @@ import { T } from "../timeline.js";
 
 const CATCHERS = ["room", "keyboard", "spacebar", "computer", "mouse"]; // what the arm's shadow can fall on
 const SHADE = { day: 0.62, night: 0.4 };
+const LOST = { day: 0, night: 0.75 }; // how much of that shadow goes with the desk lamp; by day the sun makes it
 
 // The room is never lit here, so its models come without surface directions; shadows need them.
 function withNormals(source) {
@@ -41,12 +42,13 @@ function useShadowCatchers(parts, time) {
     catchers.material.dispose();
     catchers.meshes.forEach((m) => m.geometry.dispose());
   }, [catchers]);
-  return catchers.meshes;
+  return catchers;
 }
 
-export default function Arm({ arm, parts, day, getElapsed }) {
+export default function Arm({ arm, parts, lamp, day, getElapsed }) {
   const group = useRef();
-  const catchers = useShadowCatchers(parts, day ? "day" : "night");
+  const time = day ? "day" : "night";
+  const catchers = useShadowCatchers(parts, time);
   const warmUp = useRef(3);
 
   useFrame(({ gl }) => {
@@ -58,6 +60,10 @@ export default function Arm({ arm, parts, day, getElapsed }) {
     const here = ms > 0 && ms < T.handEnd;
     group.current.visible = here || warming;
     gl.shadowMap.autoUpdate = group.current.visible;
+    if (here) {
+      arm.dim(lamp.off.value);
+      catchers.material.opacity = SHADE[time] * (1 - LOST[time] * lamp.off.value);
+    }
     if (here) arm.pose(ms);
     else if (warming) arm.pose(T.press);
   });
@@ -66,7 +72,7 @@ export default function Arm({ arm, parts, day, getElapsed }) {
     <group ref={group} visible={false}>
       <primitive object={arm.object} />
       {arm.lights.map((light) => <primitive key={light.uuid} object={light} />)}
-      {catchers.map((mesh) => <primitive key={mesh.uuid} object={mesh} />)}
+      {catchers.meshes.map((mesh) => <primitive key={mesh.uuid} object={mesh} />)}
     </group>
   );
 }

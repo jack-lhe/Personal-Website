@@ -12,23 +12,42 @@ const SHAPES = {
     at.z += size * abs(move) * k * k * 1.9; at.x -= size * abs(move) * k * k * 0.35;`,
 };
 
+// Movements only one object has. `extra` is how far along it is.
+const EXTRAS = {
+  // The head is a ball with its mouth at the front. Turning every point around the line
+  // through the corners of the mouth, less and less toward the back, shuts it like a jaw.
+  chomp: { rest: 0, code: `vec3 mid = vec3(0.2804, 0.206, 0.0041), up = vec3(0.0693, 0.7197, -0.6908), front = vec3(-0.3981, 0.6549, 0.6423);
+    vec3 d = at - mid; float a = dot(d, up), b = dot(d, front), r = length(vec2(a, b));
+    float held = 1.0 - smoothstep(0.063, 0.074, length(d)), open = 0.593;
+    float turn = atan(a, b), wide = abs(turn), shut = open * (1.0 - 0.62 * extra);
+    float to = wide < open ? wide * shut / open : 3.14159265 - (3.14159265 - wide) * (3.14159265 - shut) / (3.14159265 - open);
+    float by = mix(wide, to, held) * (turn < 0.0 ? -1.0 : 1.0);
+    at += up * (r * sin(by) - a) + front * (r * cos(by) - b);` },
+  // The plant grows out of the soil; the pot stays.
+  grow: { rest: 1, code: `float above = smoothstep(0.40, 0.47, (at.y - lo.y) / (hi.y - lo.y));
+    vec3 soil = vec3((lo.x + hi.x) * 0.5, mix(lo.y, hi.y, 0.40), (lo.z + hi.z) * 0.5);
+    at = mix(at, soil + (at - soil) * extra, above);` },
+};
+
 // A copy of the sheet's material for one object. `first` is a change the sheet already
-// has (the light of the lit screen), which must keep working.
-export function createReactiveMaterial(source, { kind, size }, box, first) {
+// has (the light of the lit screen, the lamp switch), which must keep working.
+export function createReactiveMaterial(source, { kind, size, extra }, box, first) {
   const uniforms = {
-    move: { value: 0 }, size: { value: size }, lo: { value: box.min }, hi: { value: box.max },
+    move: { value: 0 }, extra: { value: EXTRAS[extra]?.rest ?? 0 }, size: { value: size }, lo: { value: box.min }, hi: { value: box.max },
     bright: { value: 1 }, tint: { value: new THREE.Color(1, 1, 1) },
   };
   const material = source.clone();
   const shape = SHAPES[kind];
+  const special = EXTRAS[extra];
   material.onBeforeCompile = (shader, gl) => {
     Object.assign(shader.uniforms, uniforms);
     if (shape) {
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform float move;\nuniform float size;\nuniform vec3 lo;\nuniform vec3 hi;")
+        .replace("#include <common>", "#include <common>\nuniform float move;\nuniform float extra;\nuniform float size;\nuniform vec3 lo;\nuniform vec3 hi;")
         .replace("#include <begin_vertex>", `#include <begin_vertex>
-        if (move != 0.0) {
+        if (move != 0.0${special ? ` || extra != ${special.rest}.0` : ""}) {
           vec3 at = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          ${special?.code ?? ""}
           ${shape}
           transformed = (inverse(modelMatrix) * vec4(at, 1.0)).xyz;
         }`);
@@ -36,9 +55,9 @@ export function createReactiveMaterial(source, { kind, size }, box, first) {
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform float bright;\nuniform vec3 tint;")
       .replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor.rgb *= bright * tint;");
-    first?.(shader, gl);
+    first.call(source, shader, gl);
   };
   // three.js shares programs between materials that look alike; these do not.
-  material.customProgramCacheKey = () => `reactive ${kind} ${first ? "lit" : ""}`;
+  material.customProgramCacheKey = () => `reactive ${kind} ${extra} ${source.uuid}`;
   return { material, uniforms };
 }

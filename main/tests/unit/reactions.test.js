@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { createReaction, REACTIONS, keyDropAt } from "../../src/intro/scene/reactions.js";
+import { chompAt, CHOMP_TIME, createGrowth, createReaction, REACTIONS, keyDropAt } from "../../src/intro/scene/reactions.js";
 import { PARTS, KEY_TRAVEL } from "../../src/intro/scene/parts.js";
 import { T } from "../../src/intro/timeline.js";
 
@@ -61,4 +61,30 @@ test("the spacebar goes down and up smoothly with the fingertip", () => {
   expect(keyDropAt(T.release - 60)).toBeCloseTo(KEY_TRAVEL, 5);
   expect(keyDropAt(T.release + 60)).toBe(0);
   for (let ms = 0; ms < 2000; ms += 4) expect(Math.abs(keyDropAt(ms + 4) - keyDropAt(ms))).toBeLessThan(KEY_TRAVEL * 0.15);
+});
+
+test("the piranha bites twice, opens again, and never jumps", () => {
+  const seen = [];
+  for (let ms = 0; ms <= CHOMP_TIME; ms += 1000 / 60) seen.push(chompAt(ms));
+  expect(chompAt(0)).toBe(0);
+  expect(chompAt(CHOMP_TIME)).toBe(0);
+  expect(chompAt(5000)).toBe(0);
+  const bites = seen.filter((v, i) => i > 0 && v > 0.8 && v >= seen[i - 1] && v > (seen[i + 1] ?? 0));
+  expect(bites).toHaveLength(2);
+  for (let ms = 0; ms < CHOMP_TIME; ms += 1) expect(Math.abs(chompAt(ms + 1) - chompAt(ms))).toBeLessThan(0.03);
+});
+
+test("a bite that starts during another bite continues from where the mouth is", () => {
+  expect(chompAt(0, 0.7)).toBe(0.7);
+  expect(Math.abs(chompAt(1, 0.7) - 0.7)).toBeLessThan(0.03);
+});
+
+test("the sapling grows with each click for three stages, then starts again small", () => {
+  const grow = createGrowth();
+  const sizes = [0, 1, 2, 3].map(() => { grow.click(); for (let i = 0; i < 240; i += 1) grow.step(1 / 60); return grow.value(); });
+  expect(sizes[0]).toBeGreaterThan(1.05);
+  expect(sizes[1]).toBeGreaterThan(sizes[0]);
+  expect(sizes[2]).toBeGreaterThan(sizes[1]);
+  expect(sizes[3]).toBeCloseTo(1, 3);
+  expect(grow.moving()).toBe(false);
 });

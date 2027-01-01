@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { createReaction, REACTIONS } from "./reactions.js";
+import { chompAt, CHOMP_TIME, createGrowth, createReaction, REACTIONS } from "./reactions.js";
 import { createReactiveMaterial } from "./reactiveMaterial.js";
 
 const HOVER_LIGHT = 0.07; // how much brighter an object is under the pointer
@@ -49,7 +49,7 @@ function place(matrix, { kind, axis, size }, value, box, foot, v) {
 }
 
 // One object that answers the pointer: it lights up a little and moves as its material would.
-export default function Reactive({ name, parts, lit, active, still, onTouch }) {
+export default function Reactive({ name, parts, lamp, active, still, onTouch }) {
   const gl = useThree((s) => s.gl);
   const config = REACTIONS[name];
   const group = useRef();
@@ -57,6 +57,8 @@ export default function Reactive({ name, parts, lit, active, still, onTouch }) {
   const light = useRef(0);
   const glow = useRef({ left: 0, next: 0, color: new THREE.Color(1, 1, 1) });
   const reaction = useMemo(() => createReaction(name), [name]);
+  const growth = useMemo(() => (config.extra === "grow" ? createGrowth() : null), [config]);
+  const bite = useRef({ ms: CHOMP_TIME, from: 0 });
 
   const made = useMemo(() => {
     const mesh = meshOf(parts[name]);
@@ -64,8 +66,8 @@ export default function Reactive({ name, parts, lit, active, still, onTouch }) {
     const held = box.clone();
     if (name === "piranha") held.min.y += (box.max.y - box.min.y) * 0.3; // the pot stays where it is
     const source = mesh.material;
-    return { mesh, source, box, foot: footprint(mesh, box), ...createReactiveMaterial(source, config, held, lit ? source.onBeforeCompile : null) };
-  }, [parts, name, config, lit]);
+    return { mesh, source, box, foot: footprint(mesh, box), ...createReactiveMaterial(source, config, held, source.onBeforeCompile) };
+  }, [parts, name, config]);
 
   useEffect(() => {
     made.mesh.material = made.material;
@@ -74,6 +76,7 @@ export default function Reactive({ name, parts, lit, active, still, onTouch }) {
 
   const hover = (on) => {
     over.current = on;
+    if (on && config.switches) lamp.prepare();
     reaction.hover(on && !still);
     gl.domElement.style.cursor = on ? "pointer" : "";
   };
@@ -89,6 +92,14 @@ export default function Reactive({ name, parts, lit, active, still, onTouch }) {
       const k = Math.sin(Math.PI * Math.min(1, (1 - glow.current.left) * 1.15 + 0.0001)) ** 1.2;
       uniforms.tint.value.setRGB(1, 1, 1).lerp(glow.current.color, glow.current.left > 0 ? Math.max(0, k) : 0);
     }
+    if (growth?.moving()) {
+      growth.step(delta);
+      uniforms.extra.value = growth.value();
+    }
+    if (bite.current.ms < CHOMP_TIME) {
+      bite.current.ms += Math.min(delta, 0.05) * 1000;
+      uniforms.extra.value = chompAt(bite.current.ms, bite.current.from);
+    }
     if (!reaction.moving()) return;
     reaction.step(delta);
     uniforms.move.value = reaction.value();
@@ -99,12 +110,17 @@ export default function Reactive({ name, parts, lit, active, still, onTouch }) {
 
   const click = (e) => {
     e.stopPropagation();
-    if (!still) reaction.click();
+    if (!still) {
+      reaction.click();
+      growth?.click();
+      if (config.extra === "chomp") bite.current = { ms: 0, from: made.uniforms.extra.value };
+    }
     if (name === "cat") {
       glow.current.color.setRGB(...GLOWS[glow.current.next % GLOWS.length]);
       glow.current.next += 1;
       glow.current.left = 1;
     }
+    if (config.switches) lamp.toggle();
     onTouch?.(config.sound);
   };
 
