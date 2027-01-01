@@ -2312,7 +2312,7 @@ export default function App({ onShowDesk }) {
 
             <TaskbarBtns>
               {Object.entries(wins).filter(([, w]) => w.open).map(([id]) => (
-                <TaskbarWinBtn key={id} className={activeId === id && !wins[id].min ? "active" : ""} onClick={() => onTaskbarClick(id)}>
+                <TaskbarWinBtn key={id} data-part="task" className={activeId === id && !wins[id].min ? "active" : ""} onClick={() => onTaskbarClick(id)}>
                   {APPS[id].iconNode ?? <img src={APPS[id].icon ?? "/assets/projects/projects.png"} alt="" />}
                   <span>{APPS[id].title}</span>
                 </TaskbarWinBtn>

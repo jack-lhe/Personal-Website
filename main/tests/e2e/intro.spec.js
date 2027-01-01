@@ -223,7 +223,9 @@ test("the desktop draws itself piece by piece, as Windows 95 did, and nothing is
       const intro = document.querySelector("[data-testid=intro]");
       const parts = ["wallpaper", "taskbar", "icons", "window"].filter((n) => shown(document.querySelector(`[data-part=${n}]`)));
       const windows = [...document.querySelectorAll("[data-part=window]")].filter(shown).length;
-      window.__seen.push({ intro: shown(intro), opacity: intro ? Number(getComputedStyle(intro).opacity) : 1, parts, windows, busy: document.body.classList.contains("app-launching") });
+      const count = (n) => [...document.querySelectorAll(n)].filter(shown).length;
+      const icons = count("[data-part=icons] > *"), tasks = count("[data-part=task]");
+      window.__seen.push({ icons, tasks, intro: shown(intro), opacity: intro ? Number(getComputedStyle(intro).opacity) : 1, parts, windows, busy: document.body.classList.contains("app-launching") });
       if (intro) requestAnimationFrame(watch);
     };
     watch();
@@ -238,6 +240,8 @@ test("the desktop draws itself piece by piece, as Windows 95 did, and nothing is
   expect(steps.at(-1)).toBe("wallpaper taskbar icons window");
   expect(steps.length).toBeGreaterThan(3);
   expect(after.find((s) => s.windows > 0).windows).toBe(1); // the windows open one after another
+  expect(after.every((s) => s.tasks === s.windows)).toBe(true); // a window and its taskbar button come together
+  expect(new Set(after.map((s) => s.icons)).size).toBeGreaterThan(4); // the icons come one by one
   expect(after[0].busy).toBe(true); // the hourglass stays until all is there
   await expect(page.locator("body")).not.toHaveClass(/app-launching/);
 });

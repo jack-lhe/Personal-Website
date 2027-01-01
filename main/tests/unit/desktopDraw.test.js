@@ -7,7 +7,7 @@ const draw = (el, done) => drawDesktop(el, { toggle: (name, on) => (on ? el.body
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
-test("the steps come one after another and the whole desktop is there within half a second", () => {
+test("the steps come one after another and the whole desktop is there within a second and a half", () => {
   const el = fake();
   const done = vi.fn();
   draw(el, done);
@@ -19,7 +19,10 @@ test("the steps come one after another and the whole desktop is there within hal
     vi.advanceTimersByTime(1);
     expect(el.dataset.draw).toBe(i + 2 === DRAW.length ? undefined : String(i + 1));
   });
-  expect(DRAW.reduce((a, b) => a + b)).toBeLessThanOrEqual(500);
+  const total = DRAW.reduce((a, b) => a + b);
+  expect(total).toBeGreaterThan(1200); // a machine of 1995 had to work for it
+  expect(total).toBeLessThanOrEqual(1500); // and a visitor of today does not wait
+  expect(Math.max(...DRAW) / Math.min(...DRAW.slice(1))).toBeGreaterThan(2.5); // not like a metronome
   expect(el.body.has("app-launching")).toBe(true); // still busy for a moment
   expect(done).not.toHaveBeenCalled();
   vi.advanceTimersByTime(300);

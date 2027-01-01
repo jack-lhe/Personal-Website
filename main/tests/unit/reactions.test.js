@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { chompAt, CHOMP_TIME, createGlow, createGrowth, createReaction, REACTIONS, keyDropAt } from "../../src/intro/scene/reactions.js";
+import { chompAt, CHOMP_TIME, createGlow, createGrowth, createReaction, FELT_SWAY, heldBox, REACTIONS, keyDropAt } from "../../src/intro/scene/reactions.js";
 import { PARTS, KEY_TRAVEL } from "../../src/intro/scene/parts.js";
 import { T } from "../../src/intro/timeline.js";
 
@@ -68,9 +68,30 @@ test("the felt pennant swings far enough to see and is quiet within three second
   const r = createReaction("figmaFlag");
   r.click();
   const seen = run(r, 3);
-  const sway = seen.map((v) => v * REACTIONS.figmaFlag.size * 0.35); // meters at the tip, sideways
-  expect(Math.max(...sway) - Math.min(...sway)).toBeGreaterThan(0.01);
+  const sway = seen.map((v) => v * REACTIONS.figmaFlag.size * FELT_SWAY); // meters at the tip, sideways
+  expect(Math.max(...sway) - Math.min(...sway)).toBeGreaterThan(0.02);
   expect(Math.abs(seen.at(-1))).toBeLessThan(0.05 * Math.max(...seen));
+});
+
+test("a hanging hoodie's hem follows its shoulders a little later, and is quiet after two seconds", () => {
+  const r = createReaction("hoodie");
+  r.click();
+  const top = [], hem = [];
+  for (let i = 0; i < 132; i += 1) { r.step(1 / 60); top.push(r.value()); hem.push(r.late()); }
+  const peak = (a) => a.indexOf(Math.max(...a));
+  expect(peak(hem) - peak(top)).toBeGreaterThan(3);
+  expect(Math.max(...hem)).toBeGreaterThan(0.5 * Math.max(...top));
+  expect(Math.abs(hem.at(-1))).toBeLessThan(0.05 * Math.max(...hem));
+  for (let i = 0; i < 300; i += 1) r.step(1 / 60);
+  expect(r.late()).toBe(0);
+});
+
+test("only the soft part of an object bends: pots, pins and the felt above the pins stay", () => {
+  const box = { min: { y: 1 }, max: { y: 2 } };
+  expect(heldBox("piranha", box)).toEqual({ lo: 1.3, hi: 2 });
+  expect(heldBox("sapling", box).lo).toBeGreaterThan(1.4); // above the rim of the pot
+  expect(heldBox("figmaFlag", box).hi).toBeLessThan(1.85); // below the pins
+  expect(heldBox("gt4Poster", box)).toEqual({ lo: 1, hi: 2 });
 });
 
 test("the cat lamp has its next color at once and keeps it until the next tap", () => {

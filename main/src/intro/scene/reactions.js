@@ -17,7 +17,7 @@ export const REACTIONS = {
   piranha: { ...soft, speed: 1.9, kind: "bend", axis: "x", from: "bottom", size: 0.03, extra: "chomp", sound: "plush" },
   sapling: { ...slow, speed: 1.7, kind: "bend", axis: "x", from: "bottom", size: 0.012, extra: "grow", sound: "leaf" },
   figmaFlag: { ...slow, speed: 1.2, calm: 0.24, hit: 1.1, kind: "ripple", size: 0.045, sound: "felt" },
-  hoodie: { ...slow, speed: 0.85, calm: 0.17, kind: "swing", axis: "z", size: 0.05, sound: "fabric" },
+  hoodie: { ...slow, speed: 0.9, calm: 0.32, kind: "hang", size: 0.036, sound: "fabric" },
   claudePoster: { ...slow, speed: 1.6, kind: "curl", size: 0.05, sound: "paper" },
   gt4Poster: { ...slow, speed: 1.6, kind: "curl", size: 0.05, sound: "engine" },
   pinboard: { ...slow, speed: 1.5, kind: "swing", axis: "z", size: 0.006, sound: "paper" }, // heavy: a nudge; above all it comes into focus
@@ -25,10 +25,10 @@ export const REACTIONS = {
   frameSunset: { ...stiff, kind: "rock", axis: "x", size: 0.07, sound: "wood" },
   frameDinner: { ...stiff, kind: "rock", axis: "x", size: 0.07, sound: "wood" },
   frameCat: { ...stiff, kind: "rock", axis: "x", size: 0.07, sound: "wood" },
-  mug: { ...stiff, speed: 5.2, kind: "rock", axis: "z", size: 0.055, sound: "ceramic" },
+  mug: { ...stiff, speed: 5.2, kind: "rock", axis: "z", size: 0.055, extra: "rattle", sound: "ceramic" },
   redbull: { ...stiff, speed: 5.6, kind: "rock", axis: "z", size: 0.06, sound: "can" },
   lamp: { ...soft, speed: 2.3, kind: "bend", axis: "x", from: "bottom", size: 0.01, switches: true, sound: "metal" },
-  switch2: { ...stiff, kind: "rock", axis: "x", size: 0.05, with: ["switchScreen"], sound: "plastic" },
+  switch2: { ...stiff, speed: 3, kind: "rock", axis: "z", size: 0.032, turn: -0.25, with: ["switchScreen"], sound: "plastic" }, // it stands at an angle; one short side lifts and lands
   controller: { ...stiff, kind: "rock", axis: "z", size: 0.05, sound: "plastic" },
   ps2: { ...stiff, kind: "rock", axis: "x", size: 0.006, sound: "plastic" },
   arduino: { ...stiff, kind: "rock", axis: "x", size: 0.09, switches: true, sound: "plastic" },
@@ -42,8 +42,8 @@ const LIMIT = 1.6;
 export function createReaction(name) {
   const { speed, calm, hover, hit, nudge = 0 } = REACTIONS[name];
   const w = speed * 2 * Math.PI;
-  let value = 0, pace = 0, goal = 0, aim = 0, push = 0, rest = 0;
-  const still = () => value === 0 && pace === 0 && goal === 0 && aim === 0 && push === 0;
+  let value = 0, pace = 0, goal = 0, aim = 0, push = 0, rest = 0, late = 0;
+  const still = () => value === 0 && late === 0 && pace === 0 && goal === 0 && aim === 0 && push === 0;
   return {
     hover: (on) => {
       if (on && aim === 0 && push < nudge * w) push = nudge * w;
@@ -51,6 +51,7 @@ export function createReaction(name) {
     },
     click: () => { push = hit * w * (push < 0 || value > 0.5 ? 0.35 : 1); },
     value: () => value,
+    late: () => late, // the same a moment later: for the free end of cloth
     moving: () => !still(),
     step(seconds) {
       if (still()) return;
@@ -63,10 +64,20 @@ export function createReaction(name) {
         pace += given + (-w * w * (value - goal) - 2 * calm * w * pace) * STEP;
         value += pace * STEP;
         if (Math.abs(value) > LIMIT) { value = Math.sign(value) * LIMIT; pace = 0; }
+        late += (value - late) * STEP * 9;
       }
-      if (aim === 0 && Math.abs(value) < 0.002 && Math.abs(pace) < 0.02 && goal < 0.002 && push < 0.01) { value = 0; pace = 0; goal = 0; push = 0; rest = 0; }
+      if (aim === 0 && Math.abs(value) < 0.002 && Math.abs(pace) < 0.02 && goal < 0.002 && push < 0.01 && Math.abs(late) < 0.002) { value = 0; late = 0; pace = 0; goal = 0; push = 0; rest = 0; }
     },
   };
+}
+
+export const FELT_SWAY = 0.7; // how far the pennant's tip goes sideways, against how far it lifts
+
+// Between which heights an object bends. What holds it stays still: a pot, or the pins above the pennant's felt.
+const HELD = { piranha: [0.3, 1], sapling: [0.44, 1], figmaFlag: [0, 0.83] };
+export function heldBox(name, { min, max }) {
+  const [from, to] = HELD[name] ?? [0, 1];
+  return { lo: min.y + (max.y - min.y) * from, hi: min.y + (max.y - min.y) * to };
 }
 
 // The piranha's two bites: 0 is its open mouth, 1 is shut, below 0 is wide open.

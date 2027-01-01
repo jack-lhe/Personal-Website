@@ -30,7 +30,8 @@ uniform float blur;    // 1: out of focus
 uniform float close;   // 0 from the desk, 1 when the glass fills the window
 uniform float roll;
 uniform float stripes; // 0 when the window will resize the drawing, which would turn stripes into bands
-uniform vec3 bare;      // gray of the glass while it shows no picture
+uniform vec3 bare;
+uniform float even; // 1: a plain picture, as the web page will draw it      // gray of the glass while it shows no picture
 uniform sampler2D mirror; // the room behind the visitor: 150 by 80 degrees of it
 uniform vec3 glassAt;
 varying vec2 vUv;
@@ -101,19 +102,19 @@ void main() {
   // Scan lines: 480 of them, a little brighter in their middle.
   float line = p.y * 480.0;
   float lineSize = fwidth(line);
-  float lineShow = 1.0 - smoothstep(0.24, 0.5, lineSize);
+  float lineShow = (1.0 - even) * (1.0 - smoothstep(0.24, 0.5, lineSize));
   float bright = dot(col, vec3(0.3, 0.6, 0.1));
   col *= 1.0 + lineShow * mix(0.24, 0.13, bright) * cos(6.28318 * (line - 0.5));
 
   // Red, green and blue stripes, locked to the pixels of the window.
   vec3 stripe = 0.5 + 0.5 * cos(6.28318 * (gl_FragCoord.x / 3.0 - vec3(0.0, 1.0, 2.0) / 3.0));
-  col *= 1.0 + close * stripes * 0.18 * (stripe - 0.5);
+  col *= 1.0 + close * (1.0 - even) * stripes * 0.18 * (stripe - 0.5);
 
   // Corners are darker. Close up the window shows only the upper part of the glass, so
   // measure from the middle of what is seen: all four corners then darken alike.
   vec2 off = mix(c, vWindow, close);
-  float falloff = 1.0 - 0.55 * dot(off, off);
-  float hum = 1.0 + 0.012 * sin(6.28318 * (vUv.y + roll));
+  float falloff = 1.0 - (1.0 - even) * 0.55 * dot(off, off);
+  float hum = 1.0 + (1.0 - even) * 0.012 * sin(6.28318 * (vUv.y + roll));
   vec3 lit = col * gain * falloff * hum * edge.x * edge.y;
 
   // Switched-off glass is gray, not black, and mirrors the room behind the visitor.
@@ -142,6 +143,7 @@ export function createTube(screen, mirror, day = true) {
     haze: { value: 0 },
     blur: { value: 0 },
     bare: { value: new THREE.Vector3() },
+    even: { value: 0 },
     mirror: { value: mirror },
     glassAt: { value: new THREE.Vector3(...SCREEN.center) },
     close: { value: 0 },
@@ -158,6 +160,7 @@ export function createTube(screen, mirror, day = true) {
     uniforms.haze.value = tube.haze;
     uniforms.blur.value = tube.soft;
     uniforms.bare.value.copy(glass).multiplyScalar(tube.bare);
+    uniforms.even.value = tube.even;
     uniforms.close.value = zoom ** 3;
     uniforms.roll.value = still ? 0 : (ms / 5200) % 1;
     uniforms.stripes.value = exact ? 1 : 0;

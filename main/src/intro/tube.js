@@ -20,20 +20,22 @@ export const powerAt = (ms) => span(ms, T.bootStart, 60);
 // bare: 1 while there is no picture and the gray of the glass shows.
 // haze: light where the picture is black. soft: 1 is out of focus.
 export function tubeAt(ms, still = false) {
-  if (still) return { width: 1, height: 1, gain: 1, haze: 0, soft: 0, bare: 0 };
-  if (ms < PICTURE_AT) return { width: 1, height: 1, gain: 0, haze: 0, soft: 1, bare: 1 };
+  if (still) return { width: 1, height: 1, gain: 1, haze: 0, soft: 0, bare: 0, even: ms >= T.done ? 1 : 0 };
+  if (ms < PICTURE_AT) return { width: 1, height: 1, gain: 0, haze: 0, soft: 1, bare: 1, even: 0 };
   const warm = smooth(span(ms, PICTURE_AT, WARM));
   const size = 0.965 + 0.035 * easeOut(span(ms, PICTURE_AT, WARM));
   const { mode } = screenAt(ms);
   const lock = mode === "starting" ? 1 : 0.9 + 0.1 * easeOut(span(sinceSwitch(ms), 0, 140)); // after a change of video mode
   const flicker = 0.007 * Math.sin(ms * 0.377) + 0.005 * Math.sin(ms * 0.0131);
+  const even = smooth(span(ms, T.done - 150, 150)); // the desktop has neither dark corners nor lines: they fade before it comes
   return {
     width: size,
     height: size,
-    gain: warm * lock * (LEVEL[mode] ?? 1) * (1 + flicker),
+    gain: warm * lock * (LEVEL[mode] ?? 1) * (1 + flicker * (1 - even)),
     haze: 0.07 * (1 - smooth(span(ms, PICTURE_AT + 150, WARM - 150))), // even black glows at first
     soft: 1 - smooth(span(ms, PICTURE_AT, WARM)),
     bare: mode === "blank" ? 1 : 0,
+    even,
   };
 }
 

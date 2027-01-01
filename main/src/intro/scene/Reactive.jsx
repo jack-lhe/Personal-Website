@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { chompAt, CHOMP_TIME, createGlow, createGrowth, createReaction, REACTIONS } from "./reactions.js";
+import { chompAt, CHOMP_TIME, createGlow, createGrowth, createReaction, heldBox, REACTIONS } from "./reactions.js";
 import { createReactiveMaterial } from "./reactiveMaterial.js";
 
 const HOVER_LIGHT = 0.07; // how much brighter an object is under the pointer
+const RATTLE = 0.08; // how far the pencils fall behind the mug
 const AXES = { x: new THREE.Vector3(1, 0, 0), z: new THREE.Vector3(0, 0, 1) };
 
 const meshOf = (object) => {
@@ -13,16 +14,23 @@ const meshOf = (object) => {
   return mesh;
 };
 
-// Where the object stands: the outline of its lowest centimeter.
-function footprint(mesh, box) {
-  const foot = new THREE.Box3();
+const UP = new THREE.Vector3(0, 1, 0);
+
+// Where the object stands: the edges of its lowest centimeter that it can tip over. `turn`
+// is how far the object itself is turned on the desk, so that it tips over its own edge.
+function footprint(mesh, box, { axis = "x", turn = 0 }) {
+  const hinge = AXES[axis].clone().applyAxisAngle(UP, turn);
+  const ahead = new THREE.Vector3().crossVectors(hinge, UP); // a positive angle tips it this way
   const at = mesh.geometry.attributes.position;
   const p = new THREE.Vector3();
+  let front = -Infinity, back = Infinity;
   for (let i = 0; i < at.count; i += 1) {
     p.fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld);
-    if (p.y < box.min.y + 0.01) foot.expandByPoint(p);
+    if (p.y > box.min.y + 0.01) continue;
+    front = Math.max(front, p.dot(ahead));
+    back = Math.min(back, p.dot(ahead));
   }
-  return foot;
+  return { hinge, front: ahead.clone().multiplyScalar(front).setY(box.min.y), back: ahead.clone().multiplyScalar(back).setY(box.min.y) };
 }
 
 // Turns the spring's number into a place for the whole object.
@@ -39,10 +47,8 @@ function place(matrix, { kind, axis, size }, value, box, foot, v) {
     box.getCenter(v.pivot).setY(box.max.y);
     v.turn.makeRotationAxis(AXES[axis], value * size);
   } else { // rock: it tips over one edge of its foot, then over the other
-    foot.getCenter(v.pivot).setY(foot.min.y);
-    const side = axis === "x" ? "z" : "x";
-    v.pivot[side] = (axis === "x") === value > 0 ? foot.max[side] : foot.min[side];
-    v.turn.makeRotationAxis(AXES[axis], value * size);
+    v.pivot.copy(value * size > 0 ? foot.front : foot.back);
+    v.turn.makeRotationAxis(foot.hinge, value * size);
   }
   matrix.makeTranslation(v.pivot).multiply(v.turn).multiply(v.back.makeTranslation(-v.pivot.x, -v.pivot.y, -v.pivot.z));
 }
@@ -63,9 +69,11 @@ export default function Reactive({ name, parts, lamp, focus, active, still, onTo
     const mesh = meshOf(parts[name]);
     const box = new THREE.Box3().setFromObject(parts[name]);
     const held = box.clone();
-    if (name === "piranha") held.min.y += (box.max.y - box.min.y) * 0.3; // the pot stays where it is
+    const { lo, hi } = heldBox(name, box);
+    held.min.y = lo;
+    held.max.y = hi;
     const source = mesh.material;
-    return { mesh, source, box, foot: footprint(mesh, box), ...createReactiveMaterial(source, config, held, source.onBeforeCompile) };
+    return { mesh, source, box, foot: footprint(mesh, box, config), ...createReactiveMaterial(source, config, held, source.onBeforeCompile) };
   }, [parts, name, config]);
 
   useEffect(() => {
@@ -102,7 +110,9 @@ export default function Reactive({ name, parts, lamp, focus, active, still, onTo
     if (!reaction.moving()) return;
     reaction.step(delta);
     uniforms.move.value = reaction.value();
-    if (["bend", "ripple", "curl"].includes(config.kind)) return;
+    uniforms.late.value = reaction.late();
+    if (config.extra === "rattle") uniforms.extra.value = (reaction.value() - reaction.late()) * RATTLE;
+    if (["bend", "ripple", "curl", "hang"].includes(config.kind)) return;
     place(group.current.matrix, config, reaction.value(), box, foot, v);
     group.current.matrixWorldNeedsUpdate = true;
   });

@@ -1,6 +1,6 @@
 // Windows 95 did not fade: after the sign-in it drew an empty teal desktop, then each
-// piece of it, one after another. intro.css hides what a step has not reached yet.
-export const DRAW = [0, 70, 90, 80, 110, 130]; // ms before: teal, wallpaper, taskbar, icons, first window, all
+// piece of it, one after another, some quickly and some after a pause for the disk. intro.css hides what a step has not reached yet.
+export const DRAW = [0, 260, 350, 130, 400, 220]; // ms before: teal, wallpaper, taskbar, icons, first window, all
 const BUSY_AFTER = 260; // the hourglass outlasts the drawing a little
 
 // Returns a function that stops it and shows everything.
