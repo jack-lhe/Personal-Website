@@ -58,3 +58,11 @@ test("no black shows behind the large photo while it swings", async ({ page }) =
   })), shots);
   expect(Math.min(...darkest), darkest.map(Math.round).join(" ")).toBeGreaterThan(14);
 });
+
+test("the memory card lies on the desk beside the controller and answers the pointer", async ({ page }) => {
+  const thing = () => page.evaluate(() => document.querySelector("canvas").dataset.hot);
+  await page.mouse.move(103, 560);
+  await expect.poll(thing).toBe("memoryCard");
+  await page.mouse.move(100, 525);
+  await expect.poll(thing).toBe("controller");
+});

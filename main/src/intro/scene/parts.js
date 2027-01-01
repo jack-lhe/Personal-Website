@@ -4,7 +4,7 @@ export const SHEETS = ["room", "wall", "props", "pc"];
 export const PARTS = {
   room: ["room"],
   wall: ["claudePoster", "controller", "figmaFlag", "frameCat", "frameDinner", "frameFriends", "frameSunset",
-    "gt4Poster", "hoodie", "pinboard", "ps2", "sapling"],
+    "gt4Poster", "hoodie", "memoryCard", "pinboard", "ps2", "sapling"],
   props: ["arduino", "cat", "lamp", "mug", "piranha", "piranhaCard", "redbull", "switch2", "switchScreen"],
   pc: ["computer", "keyboard", "mouse", "screen", "spacebar"],
 };

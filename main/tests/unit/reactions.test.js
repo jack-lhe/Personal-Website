@@ -55,7 +55,7 @@ test("the motion is the same on a fast and a slow display", () => {
   expect(Math.abs(fast - slow)).toBeLessThan(0.02); // at most one small step apart
 });
 
-test.each(["mug", "redbull", "frameCat", "switch2", "controller", "arduino"])("%s stands flat again while the pointer stays on it: nothing balances on an edge", (name) => {
+test.each(["mug", "redbull", "frameCat", "switch2", "controller", "memoryCard", "arduino"])("%s stands flat again while the pointer stays on it: nothing balances on an edge", (name) => {
   const r = createReaction(name);
   r.hover(true);
   const seen = run(r, 4);
