@@ -14,7 +14,7 @@ const slow = { speed: 1.05, calm: 0.13, hover: 0.34, hit: 0.9 };
 
 export const REACTIONS = {
   cat: { ...soft, kind: "squash", size: 0.055, sound: "purr" }, // soft silicone
-  piranha: { ...soft, speed: 1.9, kind: "bend", axis: "x", from: "bottom", size: 0.03, extra: "chomp", sound: "plush" },
+  piranha: { ...soft, speed: 1.9, kind: "bend", axis: "x", from: "bottom", size: 0.03, extra: "chomp", sound: "chomp" },
   sapling: { ...slow, speed: 1.7, kind: "bend", axis: "x", from: "bottom", size: 0.012, extra: "grow", sound: "leaf" },
   figmaFlag: { ...slow, speed: 1.2, calm: 0.24, hit: 1.1, kind: "ripple", size: 0.045, sound: "felt" },
   hoodie: { ...slow, speed: 0.9, calm: 0.32, kind: "hang", size: 0.036, sound: "fabric" },

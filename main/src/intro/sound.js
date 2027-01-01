@@ -52,7 +52,7 @@ const TOUCH_PITCH = 0.04; // no two touches are quite the same
 // Two takes of each, heard in turn. whole: plays to its end before it can start again.
 export const TOUCHES = {
   silicone: { gain: 0.137 },
-  plush: { gain: 0.141 },
+  chomp: { gain: 0.65 }, // a cartoon bite, as loud as the big key: its two bites land when the mouth shuts
   felt: { gain: 0.107 },
   fabric: { gain: 0.114 },
   paper: { gain: 0.1 },

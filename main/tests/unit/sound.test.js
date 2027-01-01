@@ -256,7 +256,7 @@ test("no audio, blocked audio and missing files are all silent, never errors", a
   blocked.start(0); blocked.update(50); blocked.stop();
 });
 
-const MATERIALS = ["silicone", "plush", "felt", "fabric", "paper", "ceramic", "can", "wood", "plastic", "metal", "leaf", "purr", "engine"];
+const MATERIALS = ["silicone", "felt", "fabric", "paper", "ceramic", "can", "wood", "plastic", "metal", "leaf", "purr", "engine", "chomp"];
 async function touchable(options) {
   const log = fakeAudio();
   const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
@@ -277,7 +277,7 @@ describe("touching the things on the desk", () => {
     const make = window.AudioContext.prototype.createBufferSource;
     window.AudioContext.prototype.createBufferSource = function () { const s = make.call(this); log.sources = [...(log.sources ?? []), s]; return s; };
     window.AudioContext.prototype.outputLatency = 0.05;
-    const short = MATERIALS.slice(0, 11);
+    const short = MATERIALS.filter((name) => !TOUCHES[name].whole);
     for (let i = 0; i < 40; i++) { clock.mockReturnValue(1000 + i * 100); sound.touch(short[i % short.length]); }
     expect(touches()).toHaveLength(40);
     touches().forEach((p) => { expect(p.when).toBe(10); expect(p.offset).toBe(0); });
@@ -322,13 +322,13 @@ describe("touching the things on the desk", () => {
   });
   test("a touch brings in the room, once, and nothing else of the intro", async () => {
     const { log, clock, sound } = await touchable();
-    sound.touch("plush");
-    clock.mockReturnValue(2000); sound.touch("plush");
-    expect(log.played.map((p) => p.buffer.file).sort()).toEqual(["room-day.mp3", "touch-plush-2.mp3", "touch-plush.mp3"]);
+    sound.touch("felt");
+    clock.mockReturnValue(2000); sound.touch("felt");
+    expect(log.played.map((p) => p.buffer.file).sort()).toEqual(["room-day.mp3", "touch-felt-2.mp3", "touch-felt.mp3"]);
   });
   test("the intro can still start after a touch, in the same room", async () => {
     const { log, sound } = await touchable();
-    sound.touch("plush");
+    sound.touch("felt");
     sound.start(0);
     sound.update(0);
     expect(log.contexts).toHaveLength(1);

@@ -130,6 +130,10 @@ test("the piranha bites twice, opens again, and never jumps", () => {
   for (let ms = 0; ms < CHOMP_TIME; ms += 1) expect(Math.abs(chompAt(ms + 1) - chompAt(ms))).toBeLessThan(0.03);
 });
 
+test("the piranha is heard biting, not rustling", () => {
+  expect(REACTIONS.piranha.sound).toBe("chomp");
+});
+
 test("a bite that starts during another bite continues from where the mouth is", () => {
   expect(chompAt(0, 0.7)).toBe(0.7);
   expect(Math.abs(chompAt(1, 0.7) - 0.7)).toBeLessThan(0.03);
