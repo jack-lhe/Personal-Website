@@ -17,18 +17,19 @@ const LOOP_MARGIN = 0.15; // seconds repeated at both ends of a loop, so its joi
 // bus: what the sound belongs to. lead: ms in the file before its attack.
 // peak: ms in the file before its fullest moment. long: may join part-way. duck: the music steps back.
 // fade: seconds to full level. rise: the speed it starts from, when it winds up over that time.
+// settle: the part of its level it keeps once it has run for a moment.
 export const SOUNDS = {
   room: { bus: "room", gain: 0.14, long: true, loop: true, fade: 1.2 },
   bed: { file: "bed.mp3", bus: "music", gain: 0.34, long: true },
   swell: { file: "swell.mp3", bus: "music", gain: 0.385, long: true, peak: 2900 },
-  home: { file: "home.mp3", bus: "ending", gain: 0.475, long: true, peak: 1050 },
+  home: { file: "home.mp3", bus: "ending", gain: 0.565, long: true, peak: 1050 },
   "sleeve-in": { file: "sleeve-in.mp3", bus: "near", gain: 0.2, pan: 0.35 },
   "sleeve-out": { file: "sleeve-out.mp3", bus: "near", gain: 0.1, pan: 0.4 },
   "space-down": { file: "space-down.wav", bus: "near", gain: 0.62, pan: 0.04, lead: 2, duck: 0.5 },
   "space-up": { file: "space-up.wav", bus: "near", gain: 0.38, pan: 0.04, lead: 2 },
   relay: { file: "relay.wav", bus: "machine", gain: 0.3, lead: 2 },
   tube: { file: "tube.mp3", bus: "machine", gain: 0.5, lead: 20, duck: 0.6 },
-  fan: { file: "fan.mp3", bus: "machine", gain: 0.14, long: true, loop: true, fade: 0.8, rise: 0.55 },
+  fan: { file: "fan.mp3", bus: "machine", gain: 0.14, long: true, loop: true, fade: 0.8, rise: 0.55, settle: 0.7 },
   "spin-up": { file: "spin-up.mp3", bus: "machine", gain: 0.14 },
   drive: { file: "drive.mp3", bus: "machine", gain: 0.14, long: true, loop: true, fade: 0.3 },
   tick1: { file: "tick1.wav", bus: "machine", gain: 0.17, lead: 2 },
@@ -58,7 +59,7 @@ export const TOUCHES = {
   ceramic: { gain: 0.0989 },
   can: { gain: 0.17 },
   wood: { gain: 0.114 },
-  plastic: { gain: 0.119 },
+  plastic: { gain: 0.15 },
   metal: { gain: 0.115 },
   leaf: { gain: 0.132 },
   purr: { gain: 0.148, whole: true },
@@ -295,6 +296,7 @@ export function createSound({ day }) {
       gain.gain.setValueAtTime(0, when);
       gain.gain.linearRampToValueAtTime(level, when + sound.fade);
     }
+    if (sound.settle) glide(gain.gain, level * sound.settle, 0.12, when + sound.fade + 0.3);
     if (sound.rise) {
       source.playbackRate.setValueAtTime(sound.rise, when);
       source.playbackRate.linearRampToValueAtTime(1, when + sound.fade);
@@ -324,7 +326,9 @@ export function createSound({ day }) {
   function update(ms) {
     if (!ctx || leaving) return;
     pending = pending.filter((cue) => cue.at - LOOK_AHEAD > ms || !play(cue, ms));
-    bus.machine.gain.value = 0.75 + 0.45 * timelineAt(ms).zoom; // closer to the machine, louder
+    // Closer to the machine, louder; once inside the screen, it steps back for the music.
+    const inside = Math.min(1, Math.max(0, (ms - T.loginStart) / 1800));
+    bus.machine.gain.value = 0.75 + 0.45 * (timelineAt(ms).zoom - inside * inside * (3 - 2 * inside));
   }
 
   function close(after) {

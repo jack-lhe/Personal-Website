@@ -169,6 +169,34 @@ test("keys and machine share one small room; the music has its own hall", async 
     expect(10 * Math.log10(power)).toBeCloseTo(-18, 1);
   }
 });
+test("once the camera is inside the screen the machine steps back for the music, without a jump", async () => {
+  const log = fakeAudio();
+  const sound = createSound({ day: true });
+  await sound.load();
+  sound.start(0);
+  const levels = [];
+  let machine;
+  for (let t = 0; t < T.done; t += 16) {
+    sound.update(t);
+    machine ??= log.gains.find((g) => g.gain.value === 0.75 && g.to.includes(log.hall));
+    levels.push(machine.gain.value);
+  }
+  const at = (ms) => levels[Math.floor(ms / 16)];
+  expect(at(T.loginStart)).toBeGreaterThan(at(T.zoomStart) * 1.3); // closer, louder
+  expect(at(T.loginStart + 2000)).toBeLessThan(at(T.loginStart) * 0.7);
+  levels.slice(1).forEach((v, i) => expect(Math.abs(20 * Math.log10(v / levels[i]))).toBeLessThan(0.15));
+});
+test("the fan roars for a moment, then settles to a lower speed", async () => {
+  const log = fakeAudio();
+  const sound = createSound({ day: true });
+  await sound.load();
+  sound.start(0);
+  const before = log.gains.length;
+  sound.update(only(cuesFor(0), "fan").at);
+  const settled = log.gains.slice(before).filter((g) => g.gain.target);
+  expect(settled).toHaveLength(1);
+  expect(settled[0].gain.target / SOUNDS.fan.gain).toBeCloseTo(0.7, 2);
+});
 test("sounds stay with the picture when the picture falls behind", async () => {
   const log = fakeAudio();
   const sound = createSound({ day: true });
