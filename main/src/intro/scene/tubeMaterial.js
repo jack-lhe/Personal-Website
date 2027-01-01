@@ -118,7 +118,7 @@ void main() {
   // Switched-off glass is gray, not black, and mirrors the room behind the visitor.
   vec2 rim = smoothstep(vec2(0.5), vec2(0.491, 0.488), abs(c)); // the gray runs up to the bezel, which shades only its very edge
   float shine = min(1.0, dot(lit, vec3(0.3, 0.6, 0.1))); // a bright picture drowns the reflections
-  lit += (mirrored() * 0.75 + vec3(0.0085, 0.0098, 0.0100)) * (1.0 - close) * (1.0 - 0.6 * shine) * rim.x * rim.y;
+  lit += mirrored() * 0.75 * (1.0 - close) * (1.0 - 0.6 * shine) * rim.x * rim.y;
 
   // Added to the dark glass underneath, whose own baked reflections are coarse and must be
   // gone by the time the picture fills the view.
