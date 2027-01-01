@@ -32,17 +32,19 @@ const FLEECE_FILL = "reflectedLight.indirectDiffuse *= 3.0;";
 
 // The film look that the rest of the room was developed with in Blender. Dark navy
 // would be crushed to black by the full contrast, so each material sets its own.
-const film = (contrast) => `
+// Blue moonlight on navy leaves no red at all, which no camera would show: color is how much of it stays.
+const film = (contrast, color = 1) => `
+  gl_FragColor.rgb = mix(vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11))), gl_FragColor.rgb, ${color.toFixed(2)});
   gl_FragColor.rgb = mix(vec3(0.46), gl_FragColor.rgb, ${contrast.toFixed(2)});
 `;
 
-function develop(material, { contrast, direct = "", after = "" }) {
-  material.customProgramCacheKey = () => contrast + direct + after; // each material keeps its own version
+function develop(material, { contrast, color = 1, direct = "", after = "" }) {
+  material.customProgramCacheKey = () => [contrast, color, direct, after].join(); // each material keeps its own version
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <lights_physical_pars_fragment>", `#include <lights_physical_pars_fragment>\n${direct}`)
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${after}`)
-      .replace("#include <colorspace_fragment>", `#include <colorspace_fragment>\n${film(contrast)}`);
+      .replace("#include <colorspace_fragment>", `#include <colorspace_fragment>\n${film(contrast, color)}`);
   };
   return material;
 }
@@ -96,7 +98,7 @@ export async function loadArm(time, signal) {
   arm.hand.material = develop(new THREE.MeshPhysicalMaterial({ map: skinColor, normalMap: skinNormal, roughness: 0.5, specularIntensity: 0.8 }), { contrast: 1.12, direct: SKIN });
   arm.sleeve.material = develop(new THREE.MeshPhysicalMaterial({
     map: sleeveColor, normalMap: sleeveNormal, color: new THREE.Color(0.54, 0.55, 0.5), roughness: 1, specularIntensity: 0.12, side: THREE.DoubleSide,
-      }), { contrast: 1, direct: FLEECE, after: FLEECE_FILL });
+      }), { contrast: 1, color: 0.8, direct: FLEECE, after: FLEECE_FILL });
   arm.meshes.forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
   const target = new THREE.Object3D();
   target.position.copy(arm.object.position).add(new THREE.Vector3(0.14, 0.03, 0.13));
