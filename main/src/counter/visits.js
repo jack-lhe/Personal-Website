@@ -55,20 +55,42 @@ export async function getStats() {
 }
 
 // Live on-site count via Realtime presence. Calls onCount(n) on every change.
-// Returns an unsubscribe function.
-export function trackPresence(onCount) {
-  if (!supabase) return () => {};
-  const id = visitorId();
-  const channel = supabase.channel("online-users", { config: { presence: { key: id } } });
+// Returns an unsubscribe function. The desk intro and the desktop both listen, and
+// their lifetimes can overlap, so all listeners share one channel: opening a second
+// one for the same topic while the first is closing would clash.
+const listeners = new Set();
+let channel = null;
+let lastCount = null;
+
+function openChannel() {
+  const ch = supabase.channel("online-users", { config: { presence: { key: visitorId() } } });
   const emit = () => {
-    try { onCount(Object.keys(channel.presenceState()).length || 1); } catch (e) { /* ignore */ }
+    try {
+      lastCount = Object.keys(ch.presenceState()).length || 1;
+      listeners.forEach((fn) => fn(lastCount));
+    } catch (e) { /* ignore */ }
   };
-  channel
-    .on("presence", { event: "sync" }, emit)
+  ch.on("presence", { event: "sync" }, emit)
     .on("presence", { event: "join" }, emit)
     .on("presence", { event: "leave" }, emit)
     .subscribe((status) => {
-      if (status === "SUBSCRIBED") channel.track({ at: Date.now() });
+      if (status === "SUBSCRIBED") ch.track({ at: Date.now() });
     });
-  return () => { try { supabase.removeChannel(channel); } catch (e) { /* ignore */ } };
+  return ch;
+}
+
+export function trackPresence(onCount) {
+  if (!supabase) return () => {};
+  const listener = (n) => onCount(n);
+  listeners.add(listener);
+  if (!channel) channel = openChannel();
+  else if (lastCount != null) listener(lastCount);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size || !channel) return;
+    const closing = channel;
+    channel = null;
+    lastCount = null;
+    try { supabase.removeChannel(closing); } catch (e) { /* ignore */ }
+  };
 }

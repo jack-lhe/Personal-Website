@@ -7,9 +7,13 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "start": "vite preview --host 0.0.0.0 --port $PORT"
+    "start": "vite preview --host 0.0.0.0 --port $PORT",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "fps": "node scripts/fps.mjs"
   },
   "dependencies": {
+    "@react-three/fiber": "8.18",
     "@supabase/supabase-js": "^2.110.0",
     "@vitejs/plugin-react": "^4.3.4",
     "react": "^18.3.1",
@@ -17,6 +21,12 @@
     "react-pdf": "^10.4.1",
     "react95": "^4.0.0",
     "styled-components": "^5.3.11",
+    "three": "^0.169.0",
     "vite": "^5.4.11"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "jsdom": "^31.3.0",
+    "vitest": "^2.1.9"
   }
 }

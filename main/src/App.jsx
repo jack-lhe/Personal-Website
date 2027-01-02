@@ -26,6 +26,7 @@ import {
 import original from "react95/dist/themes/original";
 import GuestbookBody from "./guestbook/GuestbookBody.jsx";
 import VisitorCounter from "./counter/VisitorCounter.jsx";
+import { isDaytime } from "./dayNight.js";
 
 const theme = {
   ...original,
@@ -85,11 +86,7 @@ const Wallpaper = styled.video`
 /* Day wallpaper 06:00–19:30 local time, night wallpaper otherwise. */
 const DAY_WALLPAPER = "/assets/shared/wallpaper.mp4";
 const NIGHT_WALLPAPER = "/assets/shared/wallpaper-night.mp4";
-const getWallpaperSrc = () => {
-  const now = new Date();
-  const mins = now.getHours() * 60 + now.getMinutes();
-  return mins >= 6 * 60 && mins < 19 * 60 + 30 ? DAY_WALLPAPER : NIGHT_WALLPAPER;
-};
+const getWallpaperSrc = () => (isDaytime(new Date()) ? DAY_WALLPAPER : NIGHT_WALLPAPER);
 
 const Desktop = styled.div`
   position: relative; width: 100%; height: 100%; overflow: hidden;
@@ -614,6 +611,7 @@ function Win95Window({ id, win, active, onFocus, onClose, onMin, onMax, onMove, 
 
   return (
     <Win
+      data-part="window"
       ref={winRef}
       style={style}
       $clip={!isProject}
@@ -1144,6 +1142,36 @@ const UPDATE_LOG = [
   ]},
 ];
 
+// The licenses of this work ask for its maker's name, a link and what was changed.
+const DESK_CREDITS = [
+  { what: "Keyboard", by: "timblewee", url: "https://sketchfab.com/3d-models/63aec0874c184b53becb74b792588e69", license: "CC BY 4.0", changed: "new badge and colors" },
+  { what: "PlayStation 2", by: "Dolgov12", url: "https://sketchfab.com/3d-models/sony-playstation-2-b53f858aa1584229a7f906239fc158a2", license: "CC BY 4.0", changed: "parts removed" },
+  { what: "Light bulb", by: "AleixoAlonso", url: "https://sketchfab.com/3d-models/incandescent-light-bulb-217c6b059c584243893b36ab76472ddd", license: "CC BY 4.0", changed: "new glass" },
+  { what: "Can label photo", by: "Open Food Facts", url: "https://world.openfoodfacts.org/product/90162602", license: "CC BY-SA 3.0", changed: "flattened and redrawn" },
+  { what: "Arduino photo", by: "Arduino", url: "https://github.com/arduino/docs-content", license: "CC BY-SA 4.0", changed: "used on a 3D board" },
+];
+const LICENSE_URL = {
+  "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
+  "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
+};
+
+function DeskCredits() {
+  const link = { color: "#000080", textDecoration: "underline" };
+  return (
+    <div data-testid="desk-credits" style={{ marginBottom: 10 }}>
+      <div style={{ fontWeight: "bold", fontSize: 17, color: "#000" }}>Desk Credits</div>
+      {DESK_CREDITS.map(({ what, by, url, license, changed }) => (
+        <div key={what} style={{ color: "#000" }}>
+          - {what}: <a href={url} target="_blank" rel="noopener noreferrer" style={link}>{by}</a>,{" "}
+          <a href={LICENSE_URL[license]} target="_blank" rel="noopener noreferrer" style={link}>{license}</a> ({changed})
+        </div>
+      ))}
+      <div style={{ color: "#000" }}>- Also free to use: Poly Haven, ambientCG, MakeHuman, Freesound and VSCO 2 CE (all CC0)</div>
+    </div>
+  );
+}
+
 function UpdateLogMenuBar() {
   const [open, setOpen] = useState(null);
   return (
@@ -1195,6 +1223,7 @@ function UpdateLogBody() {
             </div>
           );
         })}
+        <DeskCredits />
       </div>
     </div>
   );
@@ -1953,7 +1982,7 @@ const BODIES = {
 };
 
 /* ── App + window manager ── */
-export default function App() {
+export default function App({ onShowDesk }) {
   const [wins, setWins] = useState(() => {
     const wx = Math.max(8, Math.round((window.innerWidth - APPS.welcome.width) / 2));
     const wy = Math.max(8, Math.round((window.innerHeight - TASKBAR_H - 300) / 2));
@@ -2047,7 +2076,7 @@ export default function App() {
     const tick = () => setTime(new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
     tick();
     const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
+    return () => { clearInterval(t); audioCtx.close().catch(() => {}); };
   }, []);
 
   winsRef.current = wins;
@@ -2167,11 +2196,11 @@ export default function App() {
     <ThemeProvider theme={theme}>
       <ModalContext.Provider value={modalCtx}>
       <GlobalStyles />
-      <Wallpaper ref={wallpaperRef} src={getWallpaperSrc()} autoPlay loop muted playsInline />
+      <Wallpaper data-part="wallpaper" ref={wallpaperRef} src={getWallpaperSrc()} autoPlay loop muted playsInline />
 
-      <Desktop onMouseDown={() => { setSelectedIcon(null); if (startOpen) setStartOpen(false); }}>
+      <Desktop data-part="desktop" onMouseDown={() => { setSelectedIcon(null); if (startOpen) setStartOpen(false); }}>
 
-        <IconGrid onMouseDown={e => e.stopPropagation()}>
+        <IconGrid data-part="icons" onMouseDown={e => e.stopPropagation()}>
           {Object.entries(APPS)
             .filter(([id, app]) => !PROJECT_IDS.includes(id) && !app.bottom && !app.noDesktop)
             .map(([id, app]) => (
@@ -2190,7 +2219,7 @@ export default function App() {
         </IconGrid>
 
         {/* Bottom social icons row */}
-        <div onMouseDown={e => e.stopPropagation()}
+        <div data-part="icons" onMouseDown={e => e.stopPropagation()}
           style={{ position: "absolute", bottom: TASKBAR_H + 12, left: 10,
             display: "flex", flexDirection: "row", gap: 2 }}>
           {Object.entries(APPS)
@@ -2252,6 +2281,16 @@ export default function App() {
                 </div>
               ))}
               <div style={{ height: 0, margin: "4px 3px", borderTop: "1px solid #808080", borderBottom: "1px solid #fff" }} />
+              {onShowDesk && (
+                <div onClick={onShowDesk}
+                  style={{ display: "flex", alignItems: "center", gap: 9, padding: "6px 10px",
+                    fontSize: 14, cursor: "default", userSelect: "none", color: "#000" }}
+                  onMouseEnter={e => { e.currentTarget.style.background = "#000080"; e.currentTarget.style.color = "#fff"; }}
+                  onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "#000"; }}>
+                  <img src="/assets/welcome/computer.png" alt="" style={{ width: 26, height: 26, imageRendering: "pixelated", flexShrink: 0 }} />
+                  Show Desk
+                </div>
+              )}
               <div onClick={() => window.open("https://github.com/Darkest-Teddy", "_blank")}
                 style={{ display: "flex", alignItems: "center", gap: 9, padding: "6px 10px",
                   fontSize: 14, cursor: "default", userSelect: "none", color: "#000" }}
@@ -2264,7 +2303,7 @@ export default function App() {
           </div>
         )}
 
-        <Taskbar style={{ top: "auto", bottom: 0, zIndex: 9999 }}>
+        <Taskbar data-part="taskbar" style={{ top: "auto", bottom: 0, zIndex: 9999 }}>
           <Toolbar style={{ justifyContent: "flex-start", padding: 3, gap: 4, minHeight: 0 }}>
             <StartButton $active={startOpen} onMouseDown={e => { e.stopPropagation(); setStartOpen(s => !s); }}>
               <StartImg src="/assets/shared/start.png" alt="" />
@@ -2273,7 +2312,7 @@ export default function App() {
 
             <TaskbarBtns>
               {Object.entries(wins).filter(([, w]) => w.open).map(([id]) => (
-                <TaskbarWinBtn key={id} className={activeId === id && !wins[id].min ? "active" : ""} onClick={() => onTaskbarClick(id)}>
+                <TaskbarWinBtn key={id} data-part="task" className={activeId === id && !wins[id].min ? "active" : ""} onClick={() => onTaskbarClick(id)}>
                   {APPS[id].iconNode ?? <img src={APPS[id].icon ?? "/assets/projects/projects.png"} alt="" />}
                   <span>{APPS[id].title}</span>
                 </TaskbarWinBtn>

@@ -4,3 +4,8 @@ dist
 
 # Guestbook DB schema contains the admin UID — keep it local
 src/guestbook/schema.sql
+
+test-results
+
+# Source photos for the desk frames: the site does not use them, they are part of the baked wall pictures
+public/assets/desk/photos

@@ -1,0 +1,87 @@
+@font-face {
+  font-family: "Cinzel";
+  src: url("/assets/desk/fonts/cinzel-latin.woff2") format("woff2");
+  font-display: swap;
+}
+
+.intro { position: fixed; inset: 0; z-index: 2147483000; background: #000; overflow: hidden; user-select: none;
+  --dot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='2.3' fill='%23fff3df' stroke='%23140a04' stroke-opacity='.9' stroke-width='1.1'/%3E%3C/svg%3E") 8 8, auto;
+  --dot-hot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='2.3' fill='%23ffb347' stroke='%23140a04' stroke-opacity='.9' stroke-width='1.1'/%3E%3C/svg%3E") 8 8, pointer;
+  cursor: var(--dot) !important; }
+/* !important, because the desktop that mounts under the sign-in sets its own arrow for everything. */
+.intro * { cursor: inherit !important; }
+.intro .is-hot, .intro .intro-prompt, .intro .intro-skip, .intro .intro-sound { cursor: var(--dot-hot) !important; }
+.intro.intro--no-cursor, .intro.intro--no-cursor * { cursor: none !important; }
+.intro--leaving { visibility: hidden; pointer-events: none; }
+
+/* The desktop after the sign-in: nothing but teal, then one piece after another (desktopDraw.js). */
+[data-draw] { isolation: isolate; background: #008080; }
+[data-draw] [data-part="desktop"] > :not([data-part]),
+[data-draw="0"] [data-part="wallpaper"],
+:is([data-draw="0"], [data-draw="1"]) [data-part="taskbar"],
+:is([data-draw="0"], [data-draw="1"], [data-draw="2"]) [data-part="icons"],
+:is([data-draw="0"], [data-draw="1"], [data-draw="2"], [data-draw="3"]) :is([data-part="window"], [data-part="task"]),
+[data-draw="4"] [data-part="window"] ~ [data-part="window"],
+[data-draw="4"] [data-part="task"] ~ [data-part="task"] { visibility: hidden !important; }
+
+/* The icons come one by one, desktopDraw.js says when. */
+[data-draw="3"] [data-part="icons"] > * { animation: icon-comes 1ms step-end var(--after, 0ms) backwards; }
+@keyframes icon-comes { from, to { visibility: hidden; } }
+
+.intro-black { position: absolute; inset: 0; background: #000; pointer-events: none; }
+.intro-black--clear { opacity: 0; transition: opacity 2s ease-out; }
+
+/* A lens lets less light through toward its edges; it also keeps the eye on the computer. */
+.intro-edges { position: absolute; inset: 0; pointer-events: none; transition: opacity 1.1s ease-in-out;
+  background: radial-gradient(ellipse 72% 88% at 50% 54%, #0a040000 42%, #0a04001f 66%, #0a04004d 88%, #0a040070 108%); }
+.intro-edges--gone { opacity: 0; }
+
+.intro-progress { position: absolute; left: 50%; top: 50%; width: 160px; height: 1px; margin-left: -80px; overflow: hidden; background: #ffffff22; opacity: 0; animation: intro-appear .4s 1s forwards; }
+.intro-progress::after { content: ""; display: block; width: 40%; height: 100%; background: #fff; animation: intro-slide 1.2s ease-in-out infinite; }
+
+.intro-controls { position: absolute; left: 0; right: 0; bottom: 1.4vh; display: flex; flex-direction: column; align-items: center; gap: 2px; transition: opacity .5s; pointer-events: none; }
+.intro-controls > * { pointer-events: auto; }
+.intro-controls--gone { opacity: 0; }
+.intro-controls--gone > * { pointer-events: none; }
+
+.intro-prompt { border: 0; padding: 4px 16px; background: none; color: #fff3df;
+  font: 400 clamp(15px, 1.5vw, 24px)/1.3 "Cinzel", serif; letter-spacing: .34em; text-indent: .34em; text-transform: lowercase;
+  text-shadow: 0 1px 14px #000, 0 0 3px #000a; animation: intro-breathe 3.6s ease-in-out infinite; }
+.intro-prompt--hidden { visibility: hidden; }
+.intro-skip { border: 0; padding: 6px 8px; background: none; color: #fff3dfcc;
+  font: 400 13px/1 "Cinzel", serif; letter-spacing: .16em; text-indent: .16em; text-shadow: 0 1px 8px #000, 0 0 3px #000a; transition: color .2s; }
+.intro-skip:hover, .intro-skip:focus-visible { color: #fff3df; }
+.intro-sound { position: absolute; right: 18px; bottom: calc(1.4vh + 2px); border: 0; padding: 6px 8px; background: none; color: #fff3dfcc;
+  font: 400 13px/1 "Cinzel", serif; letter-spacing: .16em; text-shadow: 0 1px 8px #000, 0 0 3px #000a; transition: opacity .5s; }
+.intro-sound--playing { opacity: .6; }
+/* The desktop mounts under the sign-in and restyles every button. */
+.intro .intro-sound { font-family: "Cinzel", serif !important; background: none !important; }
+.intro .intro-sound:focus-visible { outline: 2px solid #fff3df !important; }
+.intro-sound:hover, .intro-sound:focus-visible { opacity: 1; }
+.intro-prompt:focus-visible, .intro-sound:focus-visible, .intro-skip:focus-visible { outline: 2px solid #fff3df; outline-offset: 3px; }
+
+/* The ring around the cursor (Cursor.jsx). Over what can be clicked it locks on like a camera: a square of four corners. */
+.intro-cursor { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; pointer-events: none; will-change: transform; transition: opacity .25s ease-out; }
+.intro-cursor svg { display: block; overflow: visible; transition: transform .16s ease-out; }
+.intro-cursor rect { fill: none; rx: 8px; stroke: #fff3df; stroke-width: 1.2; stroke-linecap: round; stroke-dasharray: 25 0; stroke-dashoffset: -17.4; opacity: .92; vector-effect: non-scaling-stroke;
+  transition: rx .22s cubic-bezier(.3, .7, .2, 1), stroke-dasharray .22s cubic-bezier(.3, .7, .2, 1), stroke .18s, stroke-width .18s, opacity .18s; }
+.intro-cursor .intro-cursor-shade { stroke: #140a04; stroke-width: 2.8; opacity: .6; }
+.intro-cursor[data-state="hidden"] { opacity: 0; }
+/* The film starts: a drawn point takes the place of the real cursor, and everything fades together. */
+.intro-cursor-point { fill: #fff3df; stroke: #140a04; stroke-width: 1.1; opacity: 0; }
+.intro-cursor[data-state="focus"] .intro-cursor-point { fill: #ffb347; }
+.intro--no-cursor .intro-cursor-point { opacity: 1; }
+.intro--no-cursor .intro-cursor { opacity: 0; transition: opacity .5s ease-out; }
+.intro-cursor[data-state="focus"] rect { rx: 2px; stroke-dasharray: 10 15; } /* the offset puts the middle of each line on a corner */
+.intro-cursor[data-state="focus"] .intro-cursor-ring { stroke: #ffb347; stroke-width: 1.5; opacity: 1; }
+.intro-cursor[data-state="focus"] .intro-cursor-shade { stroke-width: 3.2; opacity: .82; }
+.intro-cursor.intro-cursor--down svg { transform: scale(.8); transition-duration: .07s; }
+
+/* Reduced motion goes straight to the sign-in, so it fades in from black. */
+.intro-black--reveal { animation: intro-reveal .5s both; }
+
+@keyframes intro-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes intro-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes intro-breathe { 0%, 100% { opacity: .95; } 50% { opacity: .62; } }
+@keyframes intro-reveal { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .intro-prompt { animation: none; } .intro-cursor svg, .intro-cursor rect { transition: none; } }
