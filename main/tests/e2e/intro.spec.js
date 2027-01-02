@@ -39,7 +39,7 @@ test("clicking the computer starts the intro, clicking a prop does not", async (
 
 test("skip is remembered, and Show Desk brings the intro back", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("skip intro").click();
+  await page.getByRole("button", { name: "skip intro" }).click();
   await desktop(page);
   const files = [];
   page.on("request", (r) => files.push(r.url()));
@@ -53,19 +53,27 @@ test("skip is remembered, and Show Desk brings the intro back", async ({ page })
   await idle(page);
 });
 
-test("the keyboard can reach and use the skip box", async ({ page }) => {
+test("the keyboard can reach and use the skip button", async ({ page }) => {
   await page.goto("/");
   await idle(page);
-  await page.getByLabel("skip intro").focus();
+  await page.getByRole("button", { name: "skip intro" }).focus();
   await page.keyboard.press("Space");
   await desktop(page);
   await expect(intro(page)).toHaveCount(0);
 });
 
+test("skip is one press, without a box to tick", async ({ page }) => {
+  await page.goto("/");
+  await idle(page);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await page.getByRole("button", { name: "skip intro" }).click();
+  await desktop(page);
+});
+
 test("skip works while the scene is still loading", async ({ page }) => {
   await page.route(/DeskScene/, () => {}); // never answers
   await page.goto("/");
-  await page.getByLabel("skip intro").click();
+  await page.getByRole("button", { name: "skip intro" }).click();
   await desktop(page);
 });
 
@@ -126,7 +134,7 @@ test("a tab opened in the background keeps the intro for when it is seen", async
 test("a desktop that fails to load offers a reload, not a black page", async ({ page }) => {
   await page.route(/App-.*\.js/, (r) => r.abort());
   await page.goto("/");
-  await page.getByLabel("skip intro").click();
+  await page.getByRole("button", { name: "skip intro" }).click();
   await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
 });
 
@@ -152,7 +160,7 @@ test("going back to the desk closes the desktop's audio", async ({ page }) => {
     window.AudioContext = class extends Real { constructor(...a) { super(...a); window.__audio.push(this); } };
   });
   await page.goto("/");
-  await page.getByLabel("skip intro").click();
+  await page.getByRole("button", { name: "skip intro" }).click();
   await desktop(page);
   await page.getByRole("button", { name: /start/i }).click();
   await page.getByText("Show Desk").click();
@@ -176,7 +184,7 @@ test("skipping while the models load cancels the downloads", async ({ page }) =>
   await page.route(/desk\/models\//, () => {}); // never answers
   await page.goto("/");
   await asked;
-  await page.getByLabel("skip intro").click();
+  await page.getByRole("button", { name: "skip intro" }).click();
   await desktop(page);
   await expect.poll(() => cancelled.some((u) => u.includes("pc.glb"))).toBe(true);
 });

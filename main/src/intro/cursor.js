@@ -16,7 +16,7 @@ export const setHot = (canvas, name) => {
 };
 // What can be clicked here: the name of a thing in the picture, an element of the page, or null.
 export const hotThing = (target) => {
-  const found = target?.closest?.(".is-hot, button:not(:disabled), label");
+  const found = target?.closest?.(".is-hot, button:not(:disabled)");
   return found ? found.dataset.hot ?? found : null;
 };
 

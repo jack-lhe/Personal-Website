@@ -101,10 +101,9 @@ export default function IntroShell({ leaving, onSceneReady, onLogin, onDone, onS
           <button type="button" className={`intro-prompt ${phase === "loading" ? "intro-prompt--hidden" : ""}`} onClick={start} disabled={phase !== "idle"}>
             press any key to start
           </button>
-          <label className="intro-skip">
-            <input type="checkbox" disabled={started} onChange={onSkip} />
+          <button type="button" className="intro-skip" onClick={onSkip} disabled={started}>
             skip intro
-          </label>
+          </button>
         </div>
       )}
       {phase !== "loading" && (

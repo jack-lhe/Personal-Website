@@ -48,9 +48,9 @@
   font: 400 clamp(15px, 1.5vw, 24px)/1.3 "Cinzel", serif; letter-spacing: .34em; text-indent: .34em; text-transform: lowercase;
   text-shadow: 0 1px 14px #000, 0 0 3px #000a; animation: intro-breathe 3.6s ease-in-out infinite; }
 .intro-prompt--hidden { visibility: hidden; }
-.intro-skip { display: flex; align-items: center; gap: 8px; padding: 4px 8px; color: #fff3dfcc;
-  font: 400 13px/1 "Cinzel", serif; letter-spacing: .16em; text-shadow: 0 1px 8px #000; }
-.intro-skip input { width: 14px; height: 14px; margin: 0; accent-color: #d9a066; }
+.intro-skip { border: 0; padding: 6px 8px; background: none; color: #fff3dfcc;
+  font: 400 13px/1 "Cinzel", serif; letter-spacing: .16em; text-indent: .16em; text-shadow: 0 1px 8px #000, 0 0 3px #000a; transition: color .2s; }
+.intro-skip:hover, .intro-skip:focus-visible { color: #fff3df; }
 .intro-sound { position: absolute; right: 18px; bottom: calc(1.4vh + 2px); border: 0; padding: 6px 8px; background: none; color: #fff3dfcc;
   font: 400 13px/1 "Cinzel", serif; letter-spacing: .16em; text-shadow: 0 1px 8px #000, 0 0 3px #000a; transition: opacity .5s; }
 .intro-sound--playing { opacity: .6; }
@@ -58,7 +58,7 @@
 .intro .intro-sound { font-family: "Cinzel", serif !important; background: none !important; }
 .intro .intro-sound:focus-visible { outline: 2px solid #fff3df !important; }
 .intro-sound:hover, .intro-sound:focus-visible { opacity: 1; }
-.intro-prompt:focus-visible, .intro-sound:focus-visible, .intro-skip input:focus-visible { outline: 2px solid #fff3df; outline-offset: 3px; }
+.intro-prompt:focus-visible, .intro-sound:focus-visible, .intro-skip:focus-visible { outline: 2px solid #fff3df; outline-offset: 3px; }
 
 /* The ring around the cursor (Cursor.jsx). Over what can be clicked it locks on like a camera: a square of four corners. */
 .intro-cursor { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; pointer-events: none; will-change: transform; transition: opacity .25s ease-out; }
