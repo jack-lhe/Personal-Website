@@ -31,7 +31,7 @@ export const REACTIONS = {
   switch2: { ...stiff, speed: 3, kind: "rock", axis: "z", size: 0.032, turn: -0.25, with: ["switchScreen"], sound: "plastic" }, // it stands at an angle; one short side lifts and lands
   controller: { ...stiff, kind: "rock", axis: "z", size: 0.05, sound: "plastic" },
   memoryCard: { ...stiff, kind: "rock", axis: "z", size: 0.06, sound: "plastic" },
-  ps2: { ...stiff, kind: "rock", axis: "x", size: 0.006, sound: "plastic" },
+  ps2: { ...stiff, speed: 4.4, calm: 0.13, kind: "rock", axis: "z", size: 0.032, sound: "plastic" }, // from side to side: from the front that shows
   arduino: { ...stiff, kind: "rock", axis: "x", size: 0.09, sound: "plastic" },
   mouse: { ...stiff, speed: 2.4, calm: 0.7, kind: "slide", axis: "x", size: 0.003, sound: "plastic" },
   piranhaCard: { ...stiff, speed: 2.6, calm: 0.35, hover: 0.3, nudge: 0, kind: "rock", axis: "x", size: 0.28, sound: "paper" },

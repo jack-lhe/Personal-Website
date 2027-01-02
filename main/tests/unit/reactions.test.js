@@ -64,6 +64,19 @@ test.each(["mug", "redbull", "frameCat", "switch2", "controller", "memoryCard", 
   expect(Math.abs(seen.at(-1))).toBeLessThan(0.05);
 });
 
+test("a click shakes the PlayStation enough to see: it lifts one side, then the other, and is quiet within two seconds", () => {
+  const { axis, size } = REACTIONS.ps2;
+  const r = createReaction("ps2");
+  r.click();
+  const lift = run(r, 2).map((v) => v * size * 300); // mm at the far side of a console 30 cm wide
+  expect(axis).toBe("z"); // from the front, tipping forward hardly shows
+  expect(Math.max(...lift)).toBeGreaterThan(5);
+  expect(Math.max(...lift)).toBeLessThan(10); // it is heavy, and a cable hangs from it
+  const sides = lift.filter((mm, i) => i && Math.abs(mm) < 99 && mm * lift[i - 1] < 0).length;
+  expect(sides).toBeGreaterThan(4);
+  expect(Math.abs(lift.at(-1))).toBeLessThan(0.3);
+});
+
 test("the felt pennant swings far enough to see and is quiet within three seconds", () => {
   const r = createReaction("figmaFlag");
   r.click();
