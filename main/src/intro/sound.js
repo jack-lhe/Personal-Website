@@ -52,7 +52,7 @@ const TOUCH_PITCH = 0.04; // no two touches are quite the same
 // Two takes of each, heard in turn. whole: plays to its end before it can start again.
 export const TOUCHES = {
   silicone: { gain: 0.137 },
-  chomp: { gain: 0.65 }, // a cartoon bite, as loud as the big key: its two bites land when the mouth shuts
+  chomp: { gain: 0.4 }, // a cartoon bite, louder than the other things: its two bites land when the mouth shuts
   felt: { gain: 0.107 },
   fabric: { gain: 0.114 },
   paper: { gain: 0.1 },
@@ -164,7 +164,8 @@ function smallRoom(ctx) {
 export function createSound({ day }) {
   const buffers = {}; // by file name
   let ctx = null;
-  let awake = false; // the visitor has pressed or clicked
+  let awake = false; // the browser lets it be heard
+  let wanted = false; // the desk is on screen, so the room should be heard
   let bus = {};
   let pending = [];
   let muted = getMuted();
@@ -193,6 +194,7 @@ export function createSound({ day }) {
         try {
           const answer = await fetch(BASE + file);
           if (answer.ok) buffers[file] = await decoder.decodeAudioData(await answer.arrayBuffer());
+          if (file === fileOf("room")) enterRoom(); // it does not wait for the others
         } catch (e) { /* this one stays silent */ }
       }));
     })();
@@ -200,8 +202,10 @@ export function createSound({ day }) {
   }
 
   function onVisibility() {
-    if (!awake || ctx.state === "closed") return;
-    quiet(document.hidden ? ctx.suspend() : ctx.resume());
+    if (!(awake || wanted) || ctx.state === "closed") return;
+    if (document.hidden) quiet(ctx.suspend());
+    else if (awake) quiet(ctx.resume());
+    else ambience();
   }
 
   // Prepares the speakers, asleep. This is slow, so it is done while the desk loads.
@@ -241,6 +245,20 @@ export function createSound({ day }) {
     if (!document.hidden) quiet(ctx.resume());
   }
 
+  // The room by itself, before anything was pressed. Some browsers allow that. In the
+  // others the request waits, and is made again at the visitor's first press.
+  function ambience() {
+    if (awake || leaving) return;
+    wanted = true;
+    open();
+    if (!ctx || document.hidden) return;
+    quiet(ctx.resume()?.then(() => {
+      if (leaving || ctx.state !== "running") return;
+      awake = true;
+      enterRoom();
+    }));
+  }
+
   // Must be called from the visitor's own key press or click.
   function start(from) {
     if (started || leaving) return;
@@ -263,7 +281,6 @@ export function createSound({ day }) {
     wake();
     if (!ctx) return;
     enterRoom();
-    loading?.then(enterRoom); // in case its file is still on the way
     const turn = turns[material] ?? 0;
     const buffer = buffers[takesOf(material)[turn % 2]];
     if (!buffer) return;
@@ -334,7 +351,9 @@ export function createSound({ day }) {
     pending = pending.filter((cue) => cue.at - LOOK_AHEAD > ms || !play(cue, ms));
     // Closer to the machine, louder; once inside the screen, it steps back for the music.
     const inside = Math.min(1, Math.max(0, (ms - T.loginStart) / 1800));
-    bus.machine.gain.value = 0.75 + 0.45 * (timelineAt(ms).zoom - inside * inside * (3 - 2 * inside));
+    const { zoom } = timelineAt(ms);
+    bus.room.gain.value = 1 - 0.6 * zoom; // the crickets stay outside
+    bus.machine.gain.value = 0.75 + 0.45 * (zoom - inside * inside * (3 - 2 * inside));
   }
 
   function close(after) {
@@ -350,6 +369,7 @@ export function createSound({ day }) {
   return {
     open,
     load,
+    ambience,
     start,
     touch,
     update,

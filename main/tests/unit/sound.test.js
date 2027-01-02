@@ -186,6 +186,19 @@ test("once the camera is inside the screen the machine steps back for the music,
   expect(at(T.loginStart + 2000)).toBeLessThan(at(T.loginStart) * 0.7);
   levels.slice(1).forEach((v, i) => expect(Math.abs(20 * Math.log10(v / levels[i]))).toBeLessThan(0.15));
 });
+test("the room steps back smoothly as the camera moves into the screen", async () => {
+  const log = fakeAudio();
+  const sound = createSound({ day: false });
+  await sound.load();
+  sound.start(0);
+  const room = log.gains[1]; // made right after the main level
+  const levels = [];
+  for (let t = 0; t < T.done; t += 16) { sound.update(t); levels.push(room.gain.value); }
+  const at = (ms) => levels[Math.floor(ms / 16)];
+  expect(at(T.zoomStart - 50)).toBe(1);
+  expect(at(T.loginStart + 50)).toBeCloseTo(0.4, 2);
+  levels.slice(1).forEach((v, i) => expect(Math.abs(v - levels[i])).toBeLessThan(0.03));
+});
 test("the fan roars for a moment, then settles to a lower speed", async () => {
   const log = fakeAudio();
   const sound = createSound({ day: true });
@@ -283,6 +296,97 @@ test("no audio, blocked audio and missing files are all silent, never errors", a
   const blocked = createSound({ day: true });
   await blocked.load();
   blocked.start(0); blocked.update(50); blocked.stop();
+});
+
+// A browser that holds sound back until the visitor has pressed something.
+function strict() {
+  const log = fakeAudio();
+  const page = { pressed: false, waiting: [] };
+  window.AudioContext.prototype.resume = function () {
+    const go = () => { if (this.state !== "closed") this.state = "running"; };
+    if (page.pressed) { go(); page.waiting.splice(0).forEach((f) => f()); return Promise.resolve(); }
+    return new Promise((done) => page.waiting.push(() => { go(); done(); }));
+  };
+  return { log, page };
+}
+const settle = () => new Promise((done) => setTimeout(done));
+describe("the room is heard as soon as the browser allows", () => {
+  test("allowed from the start: the room begins with the scene, and nothing else does", async () => {
+    const log = fakeAudio();
+    const sound = createSound({ day: false });
+    sound.open();
+    const loaded = sound.load();
+    sound.ambience();
+    await loaded;
+    await settle();
+    expect(log.contexts[0].state).toBe("running");
+    expect(log.played.map((p) => p.buffer.file)).toEqual(["room-night.mp3"]);
+  });
+  test("the room does not wait for the other sounds", async () => {
+    const log = fakeAudio();
+    const quick = fetch;
+    vi.stubGlobal("fetch", (url) => (url.includes("room-") ? quick(url) : new Promise(() => {})));
+    const sound = createSound({ day: true });
+    sound.load();
+    sound.ambience();
+    await settle();
+    expect(at(log, "room-day")).toHaveLength(1);
+  });
+  test("held back: silent until the first press, then the room, once", async () => {
+    const { log, page } = strict();
+    const sound = createSound({ day: true });
+    await sound.load();
+    sound.ambience();
+    await settle();
+    expect(log.played).toEqual([]);
+    page.pressed = true;
+    sound.ambience();
+    sound.ambience();
+    await settle();
+    expect(log.played.map((p) => p.buffer.file)).toEqual(["room-day.mp3"]);
+  });
+  test("the intro started by that press plays in the same room", async () => {
+    const log = fakeAudio();
+    const sound = createSound({ day: true });
+    await sound.load();
+    sound.ambience();
+    await settle();
+    sound.start(0);
+    sound.update(0);
+    expect(at(log, "room-day")).toHaveLength(1);
+    expect(at(log, "bed")).toHaveLength(1);
+  });
+  test("a tab opened in the background is silent until it is seen", async () => {
+    const log = fakeAudio();
+    let changed;
+    const doc = { hidden: true, addEventListener(name, fn) { changed = fn; }, removeEventListener() {} };
+    vi.stubGlobal("document", doc);
+    const sound = createSound({ day: true });
+    sound.open();
+    await sound.load();
+    sound.ambience();
+    await settle();
+    expect(log.played).toEqual([]);
+    doc.hidden = false;
+    changed();
+    await settle();
+    expect(at(log, "room-day")).toHaveLength(1);
+    doc.hidden = true;
+    changed();
+    expect(log.contexts[0].state).toBe("suspended");
+  });
+  test("leaving while it is held back is silent for good", async () => {
+    const { log, page } = strict();
+    const sound = createSound({ day: true });
+    await sound.load();
+    sound.ambience();
+    sound.stop();
+    page.pressed = true;
+    sound.ambience();
+    await settle();
+    expect(log.contexts.map((c) => c.state)).toEqual(["closed"]);
+    expect(log.played).toEqual([]);
+  });
 });
 
 const MATERIALS = ["silicone", "felt", "fabric", "paper", "ceramic", "can", "wood", "plastic", "metal", "leaf", "purr", "engine", "chomp"];

@@ -11,13 +11,12 @@ const watchAudio = (page) => page.addInitScript(() => {
 });
 const states = (page) => page.evaluate(() => window.opened.map((c) => c.state));
 
-test("the page is silent until a key is pressed, and lets go of the speakers afterward", async ({ page }) => {
+test("the intro has one set of speakers, and lets go of it afterward", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await watchAudio(page);
   await page.goto("/");
   await phase(page, "idle");
-  expect(await states(page)).toEqual(["suspended"]); // opened while the desk loaded, so the key press has no pause
   await page.keyboard.press("Space");
   await phase(page, "boot");
   expect(await states(page)).toEqual(["running"]);

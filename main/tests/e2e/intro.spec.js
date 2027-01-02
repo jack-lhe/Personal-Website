@@ -157,8 +157,8 @@ test("going back to the desk closes the desktop's audio", async ({ page }) => {
   await page.getByRole("button", { name: /start/i }).click();
   await page.getByText("Show Desk").click();
   await idle(page);
-  // The first intro's, the desktop's, and the one that waits for a key press at the desk.
-  expect(await page.evaluate(() => window.__audio.map((a) => a.state))).toEqual(["closed", "closed", "suspended"]);
+  // The first intro's, the desktop's, and the one at the desk: the visitor has pressed before, so its room is heard at once.
+  expect(await page.evaluate(() => window.__audio.map((a) => a.state))).toEqual(["closed", "closed", "running"]);
 });
 
 test("a missing model opens the desktop", async ({ page }) => {
